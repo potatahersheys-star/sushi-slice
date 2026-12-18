@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sushi Slice — Cut Smart. Pack Perfect.</title>
+<meta name="description" content="A cozy puzzle game: slice sushi with straight cuts and pack every piece into the bento box. Cut smart, pack perfect.">
+<meta name="theme-color" content="#fbf3e4">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='22' width='52' height='30' rx='12' fill='%23fffaf0' stroke='%23e2cfae' stroke-width='3'/%3E%3Crect x='9' y='12' width='46' height='28' rx='11' fill='%23f48a5f' stroke='%23d96a3f' stroke-width='3'/%3E%3Cpath d='M16 18l8 18M28 16l8 20M40 15l7 18' stroke='%23ffd9c4' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<!-- shared gradients and patterns (filled in from js/art.js) -->
+<svg id="ss-defs" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs></defs></svg>
+
+<div id="app" data-screen="title">
+  <!-- the restaurant around everything -->
+  <div class="room" aria-hidden="true">
+    <div class="top"></div>
+    <div id="room-deco"></div>
+    <div class="noren"><i></i><i></i><i></i></div>
+    <div class="lantern l1"><i class="str"></i><i class="cap"></i><b>寿司</b><i class="cap"></i><i class="tassel"></i></div>
+    <div class="lantern l2"><i class="str"></i><i class="cap"></i><b>弁当</b><i class="cap"></i><i class="tassel"></i></div>
+    <div class="counter"></div>
+  </div>
+
+  <!-- ============ TITLE ============ -->
+  <section class="screen title" id="s-title" aria-label="Sushi Slice">
+    <div class="floaters" id="floaters" aria-hidden="true"></div>
+    <header class="topbar">
+      <div class="rank" id="t-rank" title="Your chef rank grows as you finish puzzles"></div>
+      <div class="tb-r">
+        <span class="coins" title="Coins"><i data-coin="22"></i><b class="coins-n">0</b></span>
+        <button class="iconbtn" data-toggle="music" aria-label="Music" aria-pressed="true"><i data-ic="music"></i></button>
+        <button class="iconbtn" data-toggle="sound" aria-label="Sound effects" aria-pressed="true"><i data-ic="sound"></i></button>
+      </div>
+    </header>
+    <div class="tmain">
+      <div class="logo">
+        <div class="logo-jp">すし · スライス</div>
+        <h1><span class="l1" data-t="Sushi">Sushi</span><span class="l2" data-t="Slice">Slice</span></h1>
+        <p class="tagline">Cut Smart. Pack Perfect.</p>
+      </div>
+      <div class="hero" id="hero" aria-hidden="true"></div>
+      <nav class="menu" aria-label="Main menu">
+        <button class="btn big primary" id="b-play"><i data-ic="play"></i> Play</button>
+        <button class="btn big" id="b-continue"><span>Continue</span><small id="b-cont-sub"></small></button>
+        <div class="menu-row">
+          <button class="btn tile" id="b-modes"><i data-ic="grid"></i><span>Modes</span></button>
+          <button class="btn tile" id="b-shop"><i data-ic="bag"></i><span>Shop</span></button>
+          <button class="btn tile" id="b-trophies"><i data-ic="trophy"></i><span>Trophies</span></button>
+          <button class="btn tile" id="b-settings"><i data-ic="gear"></i><span>Settings</span></button>
+        </div>
+      </nav>
+    </div>
+    <button class="giftbtn" id="b-gift" aria-label="Daily gift"><i data-ic="gift"></i><span>Daily gift</span></button>
+  </section>
+
+  <!-- ============ CLASSIC: CHAPTERS AND LEVELS ============ -->
+  <section class="screen" id="s-levels" aria-label="Levels" hidden>
+    <header class="bar">
+      <button class="iconbtn" data-back="title" aria-label="Back"><i data-ic="back"></i></button>
+      <h2>Classic<small>寿司の道 · the way of sushi</small></h2>
+      <span class="pill big" id="lv-stars">0 ★</span>
+      <span class="coins"><i data-coin="20"></i><b class="coins-n">0</b></span>
+    </header>
+    <nav class="chtabs" id="chtabs" aria-label="Chapters"></nav>
+    <div class="scroll"><div class="chview" id="chview"></div></div>
+  </section>
+
+  <!-- ============ MODES ============ -->
+  <section class="screen" id="s-modes" aria-label="Game modes" hidden>
+    <header class="bar">
+      <button class="iconbtn" data-back="title" aria-label="Back"><i data-ic="back"></i></button>
+      <h2>Game Modes<small>お品書き · the menu</small></h2>
+      <span class="coins"><i data-coin="20"></i><b class="coins-n">0</b></span>
+    </header>
+    <div class="scroll"><div class="modes" id="modes"></div></div>
+  </section>
+
+  <!-- ============ PERFECT CUT / CHALLENGE ============ -->
+  <section class="screen" id="s-set" aria-label="Puzzle list" hidden>
+    <header class="bar">
+      <button class="iconbtn" data-back="modes" aria-label="Back"><i data-ic="back"></i></button>
+      <h2 id="set-title">Perfect Cut</h2>
+      <span class="pill big" id="set-pill">0 ★</span>
+    </header>
+    <div class="scroll"><p class="blurb" id="set-blurb"></p><div class="lvgrid" id="setlist"></div></div>
+  </section>
+
+  <!-- ============ GAME ============ -->
+  <section class="screen game" id="s-game" aria-label="Puzzle" hidden>
+    <header class="ghud">
+      <button class="iconbtn" id="g-pause" aria-label="Pause (Esc)"><i data-ic="pause"></i></button>
+      <div class="gtitle"><b id="g-title">Sushi Slice</b><small id="g-sub"></small></div>
+      <div class="gmid">
+        <div class="tbox" id="g-tbox" hidden><span><i data-ic="timer"></i><b id="g-time">3:00</b></span><span><i data-ic="check"></i><b id="g-solved">0</b></span></div>
+        <div class="cuts" id="g-cuts" role="status"><i data-ic="knife"></i><span class="dots" id="g-dots" aria-hidden="true"></span><b id="g-left"></b></div>
+        <div class="gstars" id="g-stars" aria-label="Stars you would get right now"><i>★</i><i>★</i><i>★</i></div>
+      </div>
+      <div class="gtools">
+        <button class="tool" id="g-undo" aria-label="Undo the last cut (U)"><i data-ic="undo"></i><span>Undo</span><b class="badge" id="g-undo-n"></b></button>
+        <button class="tool" id="g-restart" aria-label="Start this puzzle again"><i data-ic="reset"></i><span>Reset</span></button>
+        <button class="tool" id="g-hint" aria-label="Hint (H)"><i data-ic="hint"></i><span>Hint</span></button>
+        <button class="tool" id="g-skip" aria-label="Skip this puzzle (costs 10 seconds)" hidden><i data-ic="skip"></i><span>Skip</span></button>
+      </div>
+    </header>
+    <div class="gmain">
+      <div class="stagehost" id="stagehost"><div class="stage" id="stage"></div></div>
+      <aside class="order" id="order" aria-label="Customer order" hidden></aside>
+    </div>
+    <footer class="gfoot">
+      <div class="coach" id="coach" role="status" aria-live="polite"><div class="cm"></div><p class="ct"></p></div>
+      <div class="actbar" id="actbar">
+        <p class="ab-tip" id="ab-tip"></p>
+        <div class="ab-btns">
+          <button class="iconbtn sm" id="ab-cancel" aria-label="Put the knife down (Esc)"><i data-ic="close"></i></button>
+          <button class="btn" id="ab-turn" aria-label="Turn the piece (R)"><i data-ic="turn"></i> Turn</button>
+          <button class="btn primary" id="ab-slice" aria-label="Slice along the dashed line (Enter)"><i data-ic="knife"></i> Slice!</button>
+        </div>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ============ SHOP ============ -->
+  <section class="screen" id="s-shop" aria-label="Shop" hidden>
+    <header class="bar">
+      <button class="iconbtn" data-back="title" aria-label="Back"><i data-ic="back"></i></button>
+      <h2>Shop<small>お店 · looks for your counter</small></h2>
+      <span class="coins"><i data-coin="20"></i><b class="coins-n">0</b></span>
+    </header>
+    <nav class="tabs" id="shop-tabs" aria-label="Shop categories"></nav>
+    <div class="shopwrap">
+      <div class="shop-pv" id="shop-pv" aria-hidden="true"></div>
+      <div class="scroll"><p class="blurb" id="shop-blurb"></p><div class="shop-grid" id="shop-grid"></div></div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="screen" id="s-settings" aria-label="Settings" hidden>
+    <header class="bar">
+      <button class="iconbtn" data-back="title" aria-label="Back"><i data-ic="back"></i></button>
+      <h2>Settings<small>設定</small></h2>
+    </header>
+    <div class="scroll"><div class="settings">
+      <section class="card setcard">
+        <h3>Sound</h3>
+        <label class="row"><span>Music</span><input type="checkbox" class="switch" id="set-music"></label>
+        <label class="row vol"><span>Music volume</span><input type="range" id="set-mvol" min="0" max="100" step="1"><output>60</output></label>
+        <label class="row"><span>Sound effects</span><input type="checkbox" class="switch" id="set-sound"></label>
+        <label class="row vol"><span>Sound volume</span><input type="range" id="set-svol" min="0" max="100" step="1"><output>80</output></label>
+      </section>
+      <section class="card setcard">
+        <h3>Play</h3>
+        <label class="row"><span>Cut guides<small>Faint dashed lines where a piece can be cut</small></span><input type="checkbox" class="switch" id="set-guides"></label>
+        <label class="row"><span>Sushi faces<small>Little faces on every piece</small></span><input type="checkbox" class="switch" id="set-faces"></label>
+        <label class="row"><span>Calm motion<small>Fewer moving things on screen</small></span><input type="checkbox" class="switch" id="set-calm"></label>
+      </section>
+      <section class="card setcard">
+        <h3>How to play</h3>
+        <ul class="howto">
+          <li><i data-ic="knife"></i><span><b>Tap</b> a piece of sushi to aim the knife at the nearest line. A dashed line shows the cut. Tap <b>Slice!</b> (or the same spot again) to cut. Cuts are always straight, along the lines between squares.</span></li>
+          <li><i data-ic="grid"></i><span><b>Drag</b> pieces into the bento. Every square must be filled, nothing may stick out or overlap, and garnishes stay clear.</span></li>
+          <li><i data-ic="turn"></i><span><b>Turn</b> a piece with the Turn button, a right-click, or <kbd>R</kbd> / <kbd>Space</kbd> / the mouse wheel while dragging.</span></li>
+          <li><i data-ic="star"></i><span>Use the fewest cuts for <b>three stars</b>. An extra cut, an undo or a hint costs a star.</span></li>
+          <li><i data-ic="sparkle"></i><span>Keys: <kbd>Enter</kbd> slice · arrows move the line · <kbd>U</kbd> undo · <kbd>H</kbd> hint · <kbd>Esc</kbd> pause</span></li>
+        </ul>
+      </section>
+      <section class="card setcard">
+        <h3>Progress</h3>
+        <p>Your stars, coins and shop items are saved in this browser.</p>
+        <button class="btn danger" id="set-reset">Reset progress</button>
+      </section>
+      <p class="credit">Sushi Slice · made with HTML, CSS and JavaScript · no images, no tracking</p>
+    </div></div>
+  </section>
+
+  <!-- ============ TROPHIES ============ -->
+  <section class="screen" id="s-trophies" aria-label="Trophies" hidden>
+    <header class="bar">
+      <button class="iconbtn" data-back="title" aria-label="Back"><i data-ic="back"></i></button>
+      <h2>Trophies<small>記録 · your records</small></h2>
+      <span class="pill big" id="tr-n">0</span>
+    </header>
+    <div class="scroll"><div class="trophies">
+      <ul class="stats card" id="tr-stats"></ul>
+      <ul class="achs" id="tr-list"></ul>
+    </div></div>
+  </section>
+
+  <!-- ============ OVERLAYS ============ -->
+  <div class="overlay" id="pause" hidden>
+    <div class="card" role="dialog" aria-modal="true" aria-labelledby="p-title">
+      <h2 id="p-title">Paused</h2>
+      <ul class="rules" id="p-rules"></ul>
+      <div class="toggles">
+        <button class="chip" data-toggle="music" aria-pressed="true"><i data-ic="music"></i> Music</button>
+        <button class="chip" data-toggle="sound" aria-pressed="true"><i data-ic="sound"></i> Sound</button>
+      </div>
+      <div class="btnrow">
+        <button class="btn" id="p-quit"><i data-ic="home"></i> Quit</button>
+        <button class="btn" id="p-restart"><i data-ic="reset"></i> Restart</button>
+        <button class="btn primary" id="p-resume"><i data-ic="play"></i> Resume</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="result" hidden>
+    <div class="card rcard" role="dialog" aria-modal="true" aria-labelledby="r-title">
+      <h2 id="r-title">Delicious!</h2>
+      <div class="rstars" aria-hidden="true"><i>★</i><i>★</i><i>★</i></div>
+      <p class="rstats" id="r-stats"></p>
+      <ul class="rcoins" id="r-coins"></ul>
+      <div class="rnew" id="r-new"></div>
+      <div class="btnrow">
+        <button class="btn" id="r-menu">Levels</button>
+        <button class="btn" id="r-again"><i data-ic="reset"></i> Replay</button>
+        <button class="btn primary" id="r-next">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="confirm" hidden>
+    <div class="card" role="alertdialog" aria-modal="true" aria-labelledby="cf-text">
+      <p id="cf-text"></p>
+      <div class="btnrow">
+        <button class="btn" id="cf-no">Cancel</button>
+        <button class="btn primary" id="cf-yes">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="gift" hidden>
+    <div class="card gcard" role="dialog" aria-modal="true" aria-labelledby="gift-title">
+      <button class="iconbtn sm close" id="gift-close" aria-label="Close"><i data-ic="close"></i></button>
+      <h2 id="gift-title">Daily Gift</h2>
+      <p>Thanks for stopping by the counter! Visit every day for a bigger gift.</p>
+      <ol class="days" id="gift-days"></ol>
+      <button class="btn primary big" id="gift-claim">Open today’s gift</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="achpop" id="achpop" role="status" aria-live="polite"></div>
+  <div class="confetti" id="confetti" aria-hidden="true"></div>
+  <div class="hand" id="hand" aria-hidden="true">
+    <svg width="40" height="48" viewBox="0 0 40 48"><path d="M10 24V6.5C10 2.5 17 2.5 17 6.5V19.5C17 16.5 22 16.5 22 19.5V21C22 18 27 18 27 21V22.5C27 19.5 31.5 19.5 31.5 22.5V33C31.5 41 26.5 46 19 46C13 46 9.5 43 7.5 38.5L3.5 30C2.3 27.3 5.6 25.4 7.6 27.6L10 30.5Z" fill="#fffaf1" stroke="#5b3f2e" stroke-width="2.2" stroke-linejoin="round"/><path d="M17 20v5M22 21v4M27 22.5v3" stroke="#5b3f2e" stroke-width="1.6" stroke-linecap="round" opacity=".5"/></svg>
+  </div>
+</div>
+
+<script src="js/core.js"></script>
+<script src="js/poly.js"></script>
+<script src="js/solver.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/leveldata.js"></script>
+<script src="js/generator.js"></script>
+<script src="js/art.js"></script>
+<script src="js/shop.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

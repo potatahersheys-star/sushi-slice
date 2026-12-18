@@ -1,0 +1,143 @@
+# Sushi Slice
+
+*Cut Smart. Pack Perfect.*
+
+A cozy cutting-and-packing puzzle that runs in the browser. Each level puts sushi on a cutting board next to a bento box. The sushi is too big or the wrong shape to fit, so you slice it into pieces and pack every piece in. Cuts are always straight lines between the squares, and you only get a few. The goal isn't to cut a lot. It's to make the *right* cuts.
+
+- 60 hand-made levels in 6 chapters, plus 20 Perfect Cut puzzles and 12 Challenge puzzles
+- Endless, Time Attack and Daily Challenge modes, with fresh puzzles made by the game
+- 7 ingredients (salmon, tuna, cucumber, avocado, tamago, crab and shrimp), customers with orders, locked pieces, garnishes, dividers and boxes that only take certain ingredients
+- Stars, coins, 28 achievements, a daily gift, and a shop with 42 cosmetic items: sushi styles, bentos, restaurants, cutting boards, knives with their own cut effects, chef mascots and music
+- Every picture is SVG drawn in code, and all music and sound is made live with Web Audio, so there are no image or sound files
+- Works with a mouse, touch or keyboard, on phones and desktops
+
+## How to run it
+
+There is nothing to install and no build step. The game is plain HTML, CSS and JavaScript, the same as FitXPress.
+
+- **Quickest:** double-click `index.html`. It opens in your browser and runs straight from the folder.
+- **As a website:** upload the whole folder to any static web host, such as GitHub Pages, Netlify or your own server. Keep the folders as they are. Players don't need the `tools` folder, so you can leave it out.
+
+The two fonts (Fredoka and Zen Maru Gothic) come from Google Fonts. Without an internet connection the game still works and uses the computer's own fonts instead.
+
+Progress is saved in the browser (`localStorage`, keys starting with `sushislice.`), so it stays on that browser and device. **Settings → Reset progress** clears it.
+
+## How to play
+
+Fill every square of the bento with sushi to finish the level.
+
+1. **Aim:** tap a piece of sushi. A dashed knife line appears on the grid line nearest your finger. Tap somewhere else on the piece to move it.
+2. **Cut:** tap **Slice!**, or tap the same spot again. The cut goes straight through the whole piece, so a U-shaped piece can fall into three.
+3. **Pack:** drag the pieces into the bento. A **green** outline shows where a piece will land. A **red** one means it can't go there, and a short message says why.
+4. **Turn:** pieces can be turned, but not flipped over. Turning a piece can save you a cut.
+
+| Action | Mouse / keyboard | Touch |
+| --- | --- | --- |
+| Aim the knife | Click a piece. Arrow keys slide the line along it | Tap a piece |
+| Cut | **Slice!**, click the same spot again, or `Enter` | **Slice!** or tap the same spot again |
+| Move a piece | Drag it | Drag it |
+| Turn a piece | **Turn** button, `R` (`Shift`+`R` the other way) or right-click. While dragging: `R`, `Space` or the mouse wheel | **Turn** button, or tap with a second finger while dragging |
+| Stop aiming | `Esc` or the ✕ button | The ✕ button |
+| Undo the last cut | **Undo**, `U` or `Ctrl`+`Z` | **Undo** |
+| Get a hint | **Hint** or `H` | **Hint** |
+| Pause | `Esc` or the pause button | The pause button |
+
+### Things you'll meet
+
+- **Garnishes** (wasabi, ginger, shiso, lemon, edamame, a dish of soy sauce) sit in some squares. Those squares stay empty.
+- **Locked pieces** have a dashed edge and a little padlock. They can't be cut, but you can still move and turn them.
+- **Dividers** split a bento into sections. A piece can't lie across a divider.
+- **Section tags** on the frame, like *Salmon*, mean that section only takes that ingredient. A section in the middle of the box shows its tag as a small badge inside it.
+- **Customers** bring an order card, such as "exactly three pieces of tuna", "every salmon piece the same size" or "no piece bigger than four squares". The bento only counts as finished when the order is met, and the card ticks off each part.
+- **Two bentos:** later levels have two boxes to fill at once.
+
+### Stars and coins
+
+- **3 stars:** finish with the fewest cuts possible (the gold dots on the knife counter) and no undo or hint.
+- One cut over the target, or using an undo or a hint, costs a star. Two or more cuts over costs two. You always get at least 1 star.
+- You can't make more cuts than the counter allows. Early chapters give spare cuts. From Chapter 5 on there are none, and undos are limited.
+- Coins come from first clears, new stars, perfect cuts, customer orders, achievements, the daily gift and the modes. Spend them in the **Shop**. Everything there only changes how the game looks or sounds.
+
+### Unlocking
+
+- Levels open one after another. Finishing a chapter opens the next one and gives that chapter's reward item.
+- **Time Attack**, **Endless** and **Daily Challenge** open after Chapter 1, **Perfect Cut** after Chapter 2 and **Challenge** after Chapter 3.
+
+## Chapters and modes
+
+| Chapter | What's new | Spare cuts | Reward |
+| --- | --- | --- | --- |
+| 1. The Beginner Chef | Tiny bentos, straight rolls, step-by-step tutorials | 2 | Bamboo cutting board |
+| 2. The Sushi Apprentice | L, T, U and S shapes, bigger boxes, turning matters | 1 | Sesame sushi style |
+| 3. The Skilled Cutter | Garnish squares and locked pieces | 1 | Lacquer bento |
+| 4. The Bento Specialist | Dividers, section tags and customer orders | 1 | Tatami room |
+| 5. The Sushi Master | Two bentos, big grids, 3 undos | 0 | Golden sushi style |
+| 6. The Grand Sushi Chef | Everything at once, 1 undo | 0 | Golden knife and the Toro chef |
+
+| Mode | How it works |
+| --- | --- |
+| Classic | The six chapters above |
+| Time Attack | Three minutes to pack as many bentos as you can. Skipping one costs 10 seconds |
+| Endless | Puzzle after puzzle, slowly getting harder. It remembers where you got to |
+| Daily Challenge | One new puzzle a day with a twist, and a bonus for keeping a streak |
+| Perfect Cut | You get exactly the fewest cuts possible, never a spare one |
+| Challenge | Each puzzle has its own odd rule, such as no turning, no undo, or seven ingredients in seven sections |
+
+## Files
+
+```
+index.html            the page: every screen and overlay
+css/style.css         all styles, including the shop looks (as CSS variables)
+js/core.js            shared helpers, ingredients, saving, random numbers
+js/poly.js            shapes made of squares: turning, cutting, outlines
+js/solver.js          the bento grid, the packer, the fewest-cuts search and the win check
+js/levels.js          the six chapters, Perfect Cut and Challenge puzzles
+js/leveldata.js       made by tools/build-levels.js: the fewest cuts and a solution for each puzzle
+js/generator.js       makes the Endless, Time Attack and Daily puzzles
+js/art.js             all the SVG art: sushi, faces, garnishes, knives, mascots, customers, icons
+js/shop.js            the shop's items and prices
+js/audio.js           music themes and sound effects (Web Audio)
+js/game.js            the puzzle screen: aiming, cutting, dragging, turning, hints, winning
+js/ui.js              menus, progress, rewards, achievements, modes, shop, settings
+tools/build-levels.js checks every puzzle and writes js/leveldata.js (needs Node.js)
+```
+
+The puzzle code (`core`, `poly`, `solver`, `levels`, `generator`) doesn't touch the page, so Node can load it to check levels.
+
+**How a win is checked.** When the last square is filled, `SS.solver.validate()` checks the whole bento from scratch: no piece outside the box, on a garnish, overlapping another, across a divider or in a section that doesn't take it, no empty squares, no pieces left on the board, the cut limit kept, and the customer's order met. Only then does the level end.
+
+## Making levels
+
+Levels live in `js/levels.js`. A level looks like this:
+
+```js
+L('Salmon Side', ['AAB', 'AAB', 'AAB', 'AAB'], [['salmon', '11111/1..../1..../1....'], ['tuna', '11./.11']], {
+  rules: { A: 'salmon' }, tip: 'See the tag on the box? That side only takes salmon.'
+})
+```
+
+- **The bento:** one string per row. `.` is a square, `#` is a garnish, and letters name sections, with dividers drawn between different letters.
+- **The sushi:** `[ingredient, shape]`, with shape rows split by `/` and `1` for a square. Add `{ lock: true }` for a piece that can't be cut.
+- The sushi must have exactly as many squares as the bento has free squares.
+- Other options: `rules`, `boxes` (two bentos), `goal` (a customer's order), `customer` and `say`, `limit`, `slack`, `undo`, `turn: false`, `tip` and `twist`. The notes at the top of `js/levels.js` explain each one.
+
+After changing levels, run:
+
+```
+node tools/build-levels.js
+```
+
+It checks that every puzzle has the right number of squares and can be solved, finds the fewest cuts (the 3-star target), checks one full solution with the same win check the game uses, and writes `js/leveldata.js`. Add `--check` to check without writing, or a name such as `bento` to rebuild only those levels. If you forget, the game still works. It notices that a level changed and works out the answer itself, which takes a moment on big puzzles.
+
+## Shortcuts for testing
+
+Add these to the end of the address in the browser:
+
+| Address ending | What it does |
+| --- | --- |
+| `#unlock` | Opens every chapter, level and mode for this visit. Nothing is saved, so it's gone after a reload without it |
+| `#rich` | Adds 5000 coins |
+| `#dev-bento-3` | Starts that level (chapter id and number: `beginner`, `apprentice`, `cutter`, `bento`, `master`, `grand`, `perfect`, `challenge`) |
+| `#dev-bento-3-solve` | Starts it and solves it. `-solve1` leaves the last piece for you to place |
+| `#mode-endless` | Starts a mode: `time`, `endless`, `daily`, `perfect`, `challenge` |
+| `#levels`, `#shop` | Opens that screen |
