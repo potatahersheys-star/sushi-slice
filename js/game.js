@@ -281,7 +281,7 @@
     if (S.aim && S.aim.p === p) S.aim = null;
   }
   function snapshot(p) {
-    return { kind: p.kind, cells: p.cells, rot: p.rot, lock: p.lock, src: p.src, off: p.off.slice(), x: p.x, y: p.y, inBox: p.inBox, box: p.box, gx: p.gx, gy: p.gy };
+    return { uid: p.uid, kind: p.kind, cells: p.cells, rot: p.rot, lock: p.lock, src: p.src, off: p.off.slice(), x: p.x, y: p.y, inBox: p.inBox, box: p.box, gx: p.gx, gy: p.gy };
   }
   function setPos(p, x, y) {
     p.x = x; p.y = y;
@@ -666,7 +666,8 @@
       dropPiece(q);
     });
     const sn = rec.snap;
-    const p = makePiece({ kind: sn.kind, cells: sn.cells, rot: sn.rot, lock: sn.lock, src: sn.src, off: sn.off });
+    // it comes back with its old id: an earlier cut that made this piece must still find it when that cut is undone
+    const p = makePiece({ uid: sn.uid, kind: sn.kind, cells: sn.cells, rot: sn.rot, lock: sn.lock, src: sn.src, off: sn.off });
     setPos(p, sn.x, sn.y);
     const b = sn.inBox ? S.boxes[sn.box] : null;
     if (b && fitsIn(b, foot(p), sn.gx - b.x0, sn.gy, p).ok) {
