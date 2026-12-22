@@ -1,7 +1,8 @@
 /* Sushi Slice — puzzle maker for Endless, Time Attack and the Daily Challenge (and a design aid for tools/).
    It picks a bento, maybe splits it into sections and drops in a garnish or two, then makes sushi of the
-   right sizes from a few friendly shape families. The solver then works out the fewest cuts; a puzzle is
-   kept only when that lands in the wanted range, so every puzzle it hands out is known to be solvable. */
+   right sizes from a few friendly shape families. The solver then works out the fewest cuts one piece at a
+   time; a puzzle is kept only when that lands in the wanted range, so every puzzle it hands out is known to be
+   solvable. Then it works out the fewest slices with pieces stacked, which is the three-star target. */
 (function () {
   'use strict';
   const SS = window.SS, PL = SS.poly, S = SS.solver;
@@ -188,9 +189,14 @@
       if (!r) return null;
     }
     if (r.cuts < cfg.target[0] || r.cuts > tmax) return null;
-    lv.target = r.cuts;
+    // cutting one piece at a time sets how hard it is and the cut limit; the fewest slices with stacked pieces is the
+    // three-star target (if that search runs out of time, one cut per slice is still a fair answer)
+    const m = S.minSlices(G, pieces, { turn: lv.turn, goal: S.normGoal(lv.goal), max: r.cuts, limit: budget * 2 }) ||
+      { cuts: r.cuts, steps: r.steps.map(s => [s]), placed: r.placed };
+    lv.single = r.cuts;
+    lv.target = m.cuts;
     lv.limit = r.cuts + (cfg.slack == null ? 1 : cfg.slack);
-    lv.sol = { steps: r.steps, placed: r.placed.map(p => [p.i, p.rot, p.x, p.y]) };
+    lv.sol = { steps: m.steps, placed: m.placed.map(p => [p.i, p.rot, p.x, p.y]) };
     return lv;
   };
 

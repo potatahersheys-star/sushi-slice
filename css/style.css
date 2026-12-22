@@ -300,6 +300,9 @@ h1, h2, h3, h4 { font-weight: 600; margin: 0 }
 .stage .board { position: absolute }
 .board { border-radius: 26px; background: var(--bd-bg); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), inset 0 -3px 0 rgba(0, 0, 0, .05), 0 8px 0 var(--bd-edge), 0 18px 28px rgba(90, 60, 30, .2) }
 .stage .board::after { content: ""; position: absolute; right: 18px; top: 16px; width: 16px; height: 16px; border-radius: 50%; background: rgba(120, 80, 40, .14); box-shadow: inset 0 2px 3px rgba(0, 0, 0, .2) }
+/* the board's squares: little dots at the corners, clearer while a piece is carried */
+.bgrid { position: absolute; pointer-events: none; opacity: .5; transition: opacity .2s; background-image: radial-gradient(circle, rgba(120, 80, 40, .34) 2.2px, transparent 2.9px) }
+.stagehost.grabbing .bgrid { opacity: 1 }
 
 /* bento */
 .bento { position: relative; flex: none }
@@ -334,6 +337,9 @@ h1, h2, h3, h4 { font-weight: 600; margin: 0 }
 .pc .rot { position: relative; width: 100%; height: 100%; transition: transform .24s cubic-bezier(.3, 1.4, .5, 1) }
 .pc .sushi { position: absolute; left: 0; top: 0 }
 .pc.sel .sushi .rc { stroke: var(--orange2); stroke-width: 3.2 }
+/* the other pieces the aimed slice goes through */
+.pc.inrun .shade { filter: drop-shadow(0 5px 0 var(--side)) drop-shadow(0 0 7px rgba(236, 141, 82, .6)) }
+.pc.inrun .sushi .rc { stroke: var(--orange2); stroke-width: 2.4; stroke-dasharray: 7 5 }
 .pc.locked .sushi .rc { stroke: #b4875a; stroke-width: 2.6; stroke-dasharray: 6 4 }
 .facew { position: absolute }
 .facer { position: relative; width: 100%; height: 100%; display: grid; place-items: center; transition: transform .24s cubic-bezier(.3, 1.4, .5, 1) }
@@ -361,6 +367,7 @@ h1, h2, h3, h4 { font-weight: 600; margin: 0 }
 .ghost path { fill: rgba(156, 191, 138, .32); stroke: #6f9f5e; stroke-width: 3; stroke-dasharray: 9 6; stroke-linejoin: round }
 .ghost.bad path { fill: rgba(229, 96, 77, .2); stroke: #d24a3a }
 .ghost.hintg path { fill: rgba(255, 211, 110, .45); stroke: #d99a1e; animation: hintp .8s ease-in-out infinite alternate }
+.ghost.board path { fill: rgba(255, 255, 255, .3); stroke: rgba(140, 95, 50, .5); stroke-width: 2.5 }
 @keyframes hintp { to { fill: rgba(255, 228, 150, .75) } }
 
 /* the knife's line */
@@ -385,6 +392,10 @@ h1, h2, h3, h4 { font-weight: 600; margin: 0 }
 .crumb.fx-ember { width: 5px; height: 5px; border: 0; background: #ffb347; box-shadow: 0 0 6px 1px #ff8a3d }
 .crumb.fx-star { width: 10px; height: 10px; border: 0; border-radius: 0; background: #f2c14e; clip-path: polygon(50% 0, 61% 38%, 100% 50%, 61% 62%, 50% 100%, 39% 62%, 0 50%, 39% 38%) }
 @keyframes crumb { 0% { transform: translate(0, 0) scale(.5) rotate(0); opacity: 0 } 12% { opacity: 1 } 100% { transform: translate(var(--dx), var(--dy)) scale(1) rotate(var(--r)); opacity: 0 } }
+/* one slice, several pieces */
+.combo { position: absolute; z-index: 9550; pointer-events: none; transform: translate(-50%, -50%); animation: combo 1.4s cubic-bezier(.2, .9, .3, 1) forwards }
+.combo b { display: block; white-space: nowrap; font-weight: 800; font-size: 30px; color: #fff; background: var(--orange2); border: 3px solid #fff; border-radius: 99px; padding: 2px 16px; box-shadow: 0 4px 0 rgba(0, 0, 0, .14), 0 8px 18px rgba(90, 60, 30, .25); transform: rotate(-6deg) }
+@keyframes combo { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.3) } 18% { opacity: 1; transform: translate(-50%, -50%) scale(1.15) } 30% { transform: translate(-50%, -50%) scale(1) } 75% { opacity: 1; transform: translate(-50%, -110%) scale(1) } 100% { opacity: 0; transform: translate(-50%, -150%) scale(.9) } }
 .spark { position: absolute; z-index: 9300; width: 16px; height: 16px; margin: -8px 0 0 -8px; animation: spark .8s cubic-bezier(.2, .8, .3, 1) forwards }
 .spark::before { content: ""; position: absolute; inset: 0; background: var(--c); transform: scale(var(--s)); clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%) }
 @keyframes spark { 0% { transform: translate(0, 0) scale(.2) rotate(0); opacity: 1 } 70% { opacity: 1 } 100% { transform: translate(var(--dx), var(--dy)) scale(1) rotate(120deg); opacity: 0 } }
@@ -430,6 +441,7 @@ h1, h2, h3, h4 { font-weight: 600; margin: 0 }
 .ab-tip { margin: 0; font-size: 14px; color: var(--ink2); text-align: right; max-width: 340px }
 .ab-tip b { color: var(--ink); font-weight: 600 }
 .actbar.picked .ab-tip { font-weight: 600; white-space: nowrap }
+.ab-tip .short { display: none }
 .ab-btns { display: none; align-items: center; gap: 8px }
 .actbar.picked .ab-btns { display: flex; animation: abin .22s ease-out }
 .actbar.done .ab-tip, .actbar.done .ab-btns { visibility: hidden }
@@ -719,6 +731,9 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
   .ab-tip { text-align: left; font-size: 13.5px }
   .actbar:not(.picked) { justify-content: center }
   .actbar:not(.picked) .ab-tip { text-align: center }
+  .actbar.picked .ab-tip { min-width: 0; overflow: hidden; text-overflow: ellipsis }
+  .ab-tip .long { display: none }
+  .ab-tip .short { display: inline }
   .hero { width: 380px; height: 141px }
   .hero-in { transform: scale(.68); transform-origin: 0 0 }
   .logo { margin-top: 14px }

@@ -228,6 +228,10 @@
       noise({ d: 0.06, f: 400, q: 0.8, g: 0.09, at: 0.15, type: 'lowpass' });               // soft tok on the board
       tone({ f: 180, f2: 110, d: 0.1, g: 0.07, at: 0.15, type: 'triangle' });
     },
+    stack() { noise({ d: 0.03, f: 1700, q: 2, g: 0.08 }); tone({ f: 330, f2: 300, d: 0.08, type: 'triangle', g: 0.07 }); tone({ f: 495, d: 0.12, g: 0.035, at: 0.06 }); },
+    combo(n) {                            // one slice through several pieces: a little rising chime, more notes for more
+      [0, 4, 7, 12, 16].slice(0, Math.min(n + 1, 5)).forEach((s, i) => tone({ f: mtof(81 + s), d: 0.3, g: 0.06, at: 0.16 + i * 0.065 }));
+    },
     snap(n) {
       const m = 72 + penta[Math.min(n, penta.length - 1)];
       noise({ d: 0.03, f: 2400, q: 2.5, g: 0.13 });

@@ -3,10 +3,14 @@
    - Tap a piece to aim the knife at the grid line nearest your finger. A dashed line shows exactly where the
      cut will go. Tap Slice! (or the same spot again, or press Enter) to cut. Cuts are always straight, along the
      lines between squares, right through the piece.
+   - Stacking: pieces on the cutting board sit on its grid. One slice goes on through every piece pushed right up
+     against the aimed one along the knife's line (SS.solver.boardRun decides which), and counts as one cut.
+     A gap of one square keeps a piece out of it; pieces in the bento are always cut on their own.
    - Drag pieces into the bento. They snap to its squares: a green outline shows where a piece will land and a red
      one that it won't fit (it would overlap, poke out, sit on a garnish, cross a divider or break a section's rule).
    - Turn a piece with the Turn button, a right-click, or R / Space / the mouse wheel while dragging.
-   - Undo puts the last cut back together. Hints come from the solver, starting from however things are right now.
+   - Undo puts the last slice back together. Hints come from the solver, starting from however things are right
+     now; when the best next slice cuts several pieces, the hint lines them up on the board.
    The level is only won when SS.solver.validate() checks the whole bento from scratch and finds nothing wrong. */
 (function () {
   'use strict';
@@ -170,11 +174,12 @@
     const info = SS.levelInfo(lv);
     if (!info || info.target == null) { SS.ui.toast('Sorry, that puzzle could not be prepared.'); return false; }
     const boxes = SS.boxesOf(lv), grid = SV.grid(boxes), ch = lv.ch || null;
-    const target = info.target;
-    const limit = lv.limit != null ? lv.limit : target + (lv.slack != null ? lv.slack : ch ? ch.slack : 1);
+    const target = info.target, single = info.single != null ? info.single : target;
+    const limit = SS.limitFor(lv, info);
     const undo = lv.undo != null ? lv.undo : ch && ch.undo != null ? ch.undo : Infinity;
     S = {
-      lv, opt, mode: opt.mode || lv.mode || 'classic', grid, info, target, limit, undoLeft: undo, undoMax: undo,
+      lv, opt, mode: opt.mode || lv.mode || 'classic', grid, info, target, single, limit, undoLeft: undo, undoMax: undo,
+      bg: null, stacks: stackNeed(lv, info),
       goal: SV.normGoal(lv.goal), turnOK: lv.turn !== false, pieces: [], uid: 0, occ: new Int32Array(grid.W * grid.H).fill(-1),
       cuts: 0, undos: 0, hints: 0, history: [], aim: null, sel: null, hintAim: null, done: false, paused: false,
       t0: performance.now(), pausedFor: 0, geom: null, scale: 1, snap: null, tut: null, coachy: !!(lv.coach || (ch && ch.index === 0))
@@ -189,8 +194,10 @@
     // board and bentos
     const board = document.createElement('div');
     board.className = 'board';
+    board.innerHTML = '<div class="bgrid"></div>';
     st.appendChild(board);
     S.boardEl = board;
+    S.gridEl = board.firstChild;
     S.boxes.forEach(b => {
       const bb = SS.buildBento(b.spec, C);
       b.el = bb.el; b.fw = bb.fw; b.fh = bb.fh; b.ix = bb.gx; b.iy = bb.gy;
@@ -218,6 +225,24 @@
     else coach(lv.tip || lv.twist || '', 7000);
     return true;
   };
+
+  /** How big the stacks in the known solution get ([{cols, rows}]), so the cutting board can be made big enough. */
+  function stackNeed(lv, info) {
+    const out = [];
+    if (!info.sol) return out;
+    let st = SS.piecesOf(lv);
+    try {
+      for (const step of info.sol.steps) {
+        const cuts = [].concat(step);
+        if (cuts.length > 1) {
+          const lay = SV.stackLayout(cuts.map(c => ({ cells: st[c.i].cells, axis: c.axis, k: c.k })), lv.turn !== false);
+          if (lay) out.push({ cols: lay.cols, rows: lay.rows });
+        }
+        st = SV.applyStep(st, cuts);
+      }
+    } catch (e) { /* a stale solution: the board just uses its usual size */ }
+    return out;
+  }
 
   G.leave = function () {
     if (drag) endDragListeners();
@@ -281,7 +306,7 @@
     if (S.aim && S.aim.p === p) S.aim = null;
   }
   function snapshot(p) {
-    return { uid: p.uid, kind: p.kind, cells: p.cells, rot: p.rot, lock: p.lock, src: p.src, off: p.off.slice(), x: p.x, y: p.y, inBox: p.inBox, box: p.box, gx: p.gx, gy: p.gy };
+    return { uid: p.uid, kind: p.kind, cells: p.cells, rot: p.rot, lock: p.lock, src: p.src, off: p.off.slice(), x: p.x, y: p.y, inBox: p.inBox, box: p.box, gx: p.gx, gy: p.gy, bx: p.bx, by: p.by };
   }
   function setPos(p, x, y) {
     p.x = x; p.y = y;
@@ -314,10 +339,6 @@
     const r = $('#stage').getBoundingClientRect();
     return { x: r.left + x * S.scale, y: r.top + y * S.scale };
   }
-  function rectOf(p) {
-    const f = foot(p);
-    return [p.x - f.w * C / 2, p.y - f.h * C / 2, p.x + f.w * C / 2, p.y + f.h * C / 2];
-  }
   const boxCenter = (p, b, gx, gy, f) => [b.gx + (gx - b.x0 + f.w / 2) * C, b.gy + (gy + f.h / 2) * C];
 
   /* ---------- the bento grid ---------- */
@@ -349,13 +370,101 @@
     return SS.pick(MSG[r.why] || MSG.out);
   }
 
+  /* ---------- the cutting board's grid ---------- */
+  // S.bg = { x0, y0, cols, rows }: where the board's squares start (stage px) and how many there are. A piece on the
+  // board has its top-left square at (p.bx, p.by).
+  const onBoard = q => !q.inBox && !q.lift && q.bx != null;
+  /** Which board squares are taken: the piece's uid, or -1. skip: pieces to leave out. */
+  function boardOcc(skip) {
+    const bg = S.bg, occ = new Int32Array(bg.cols * bg.rows).fill(-1);
+    for (const q of S.pieces) {
+      if (!onBoard(q) || (skip && skip.indexOf(q) >= 0)) continue;
+      for (const c of foot(q).cells) {
+        const x = q.bx + c[0], y = q.by + c[1];
+        if (x >= 0 && y >= 0 && x < bg.cols && y < bg.rows) occ[y * bg.cols + x] = q.uid;
+      }
+    }
+    return occ;
+  }
+  /** Is footprint f free at (bx, by)? Returns 0 if not, 1 if free, 2 if free and touching nothing (not even corners). */
+  function spotAt(f, bx, by, occ) {
+    const bg = S.bg;
+    if (bx < 0 || by < 0 || bx + f.w > bg.cols || by + f.h > bg.rows) return 0;
+    let alone = true;
+    for (const c of f.cells) {
+      const x = bx + c[0], y = by + c[1];
+      if (occ[y * bg.cols + x] >= 0) return 0;
+      if (alone) {
+        for (let dy = -1; dy <= 1 && alone; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx, ny = y + dy;
+            if (nx >= 0 && ny >= 0 && nx < bg.cols && ny < bg.rows && occ[ny * bg.cols + nx] >= 0) { alone = false; break; }
+          }
+        }
+      }
+    }
+    return alone ? 2 : 1;
+  }
+  /** The free spot for footprint f nearest the (fractional) top-left (fx, fy). opt.gap: the cost in squares of a spot
+      that touches another piece; opt.within: only this close. Returns { bx, by } or null. */
+  function boardSpot(f, fx, fy, occ, opt) {
+    opt = opt || {};
+    const bg = S.bg;
+    let best = null, bd = Infinity;
+    for (let by = 0; by + f.h <= bg.rows; by++) {
+      for (let bx = 0; bx + f.w <= bg.cols; bx++) {
+        const d = Math.hypot(bx - fx, by - fy);
+        if (d >= bd || (opt.within != null && d > opt.within)) continue;
+        const s = spotAt(f, bx, by, occ);
+        if (!s) continue;
+        const cost = d + (s === 1 && opt.gap ? opt.gap : 0);
+        if (cost < bd) { bd = cost; best = { bx, by }; }
+      }
+    }
+    return best;
+  }
+  /** Put a piece on board square (bx, by), gliding there unless quick. */
+  function setBoard(p, bx, by, quick) {
+    const f = foot(p);
+    p.bx = bx; p.by = by;
+    const x = S.bg.x0 + (bx + f.w / 2) * C, y = S.bg.y0 + (by + f.h / 2) * C;
+    if (quick) setPos(p, x, y); else fly(p, x, y);
+  }
+  /** Where a piece's top-left square would be if its middle were at stage point (x, y). */
+  function boardAt(p, x, y) {
+    const f = foot(p);
+    return { fx: (x - S.bg.x0) / C - f.w / 2, fy: (y - S.bg.y0) / C - f.h / 2 };
+  }
+
+  /** The pieces one slice through piece p goes through: [{ p, k }], p first. On the board that is p and every piece
+      lined up touching it along the line; in a bento, p alone. */
+  function runOf(p, axis, k) {
+    if (!S.bg || !onBoard(p)) return [{ p, k }];
+    const list = S.pieces.filter(onBoard);
+    const items = list.map(q => ({ cells: foot(q).cells, bx: q.bx, by: q.by, ok: !q.lock && q.n > 1 }));
+    const run = SV.boardRun(items, axis, (axis === 'v' ? p.bx : p.by) + k, list.indexOf(p));
+    return run.length ? run.map(r => ({ p: list[r.i], k: r.k })) : [{ p, k }];
+  }
+  /** Does piece p (on the board) now touch another piece along a line that would cut both? */
+  function stacked(p) {
+    if (!S.bg || !onBoard(p) || p.lock || p.n < 2) return null;
+    const f = foot(p);
+    for (const axis of ['v', 'h']) {
+      for (let k = 1; k < (axis === 'v' ? f.w : f.h); k++) {
+        const run = runOf(p, axis, k);
+        if (run.length > 1) return run;
+      }
+    }
+    return null;
+  }
+
   /* ---------- layout: board and bentos side by side (wide) or stacked (tall) ---------- */
   function compose() {
     if (!S) return;
     const host = $('#stagehost'), vw = host.clientWidth, vh = host.clientHeight;
     if (!vw || !vh) return;
     const land = vw >= vh * 1.05;
-    if ((!S.geom || S.geom.land !== land) && !drag) layoutStage(land);
+    if ((!S.geom || S.geom.land !== land) && !drag) layoutStage(land, vw, vh);
     const g = S.geom;
     if (!g) return;
     const s = Math.min(vw / g.SW, vh / g.SH, 1.25);
@@ -384,35 +493,54 @@
     return { W, H: y + rowH };
   }
 
-  function layoutStage(land) {
-    const M = 30, GAP = 46, BP = 24, gapP = C * 0.42;
+  function layoutStage(land, vw, vh) {
+    const M = 30, GAP = 46, BP = 24;
     const labelTop = S.boxes.some(b => b.spec.rules || b.spec.name) ? 18 : 0;
     let bw = 0, bh = 0;
     S.boxes.forEach((b, i) => { b.ox = bw + (i ? 40 : 0); bw = b.ox + b.fw; bh = Math.max(bh, b.fh); });
+    // the board is measured in squares: the loose pieces go in rows with a square between them
     const loose = S.pieces.filter(p => !p.inBox);
-    const area = S.pieces.reduce((a, p) => a + p.n, 0) * C * C;
-    const rects = loose.map(p => { const f = foot(p); return { w: f.w * C, h: f.h * C, p }; });
-    const widest = Math.max(C * 2, ...rects.map(r => r.w));
-    let maxRow = land ? Math.max(widest, Math.sqrt(area * 2.4)) : Math.max(widest, bw - 2 * BP, Math.sqrt(area * 2));
-    const pk = shelf(rects, maxRow, gapP);
-    let iw = Math.max(pk.W, C * 2.5, Math.sqrt(area * 2)), ih = Math.max(pk.H, C * 2);
-    if (land) {
-      ih = Math.max(ih, bh + labelTop - 2 * BP);
-      iw = Math.max(iw, area * 2.5 / ih);
-    } else {
-      iw = Math.max(iw, bw - 2 * BP);
-      ih = Math.max(ih, area * 2.4 / iw);
+    const n = S.pieces.reduce((a, p) => a + p.n, 0);
+    const widest = Math.max(2, ...loose.map(p => foot(p).w));
+    const stageOf = (BW, BH) => land ? [M + BW + GAP + bw + M, M + Math.max(BH, bh + labelTop) + M] : [M + Math.max(BW, bw) + M, M + labelTop + bh + GAP + BH + M];
+    /** The board when rows of pieces may be up to maxRow squares long. */
+    const plan = maxRow => {
+      const rects = loose.map(p => { const f = foot(p); return { w: f.w, h: f.h, p }; });
+      const pk = shelf(rects, maxRow, 1);
+      let cols = Math.max(pk.W + 1, 3, Math.ceil(Math.sqrt(n * 2))), rows = Math.max(pk.H + 1, 2);
+      if (land) {
+        rows = Math.max(rows, Math.floor((bh + labelTop - 2 * BP) / C));
+        cols = Math.max(cols, Math.ceil(n * 2.5 / rows));
+      } else {
+        cols = Math.max(cols, Math.floor((bw - 2 * BP) / C));
+        rows = Math.max(rows, Math.ceil(n * 2.4 / cols));
+      }
+      // room for the biggest stack in the known solution, and a square to spare (either way round if pieces turn)
+      for (const s of S.stacks) {
+        const a = [Math.max(cols, s.cols + 1), Math.max(rows, s.rows + 1)];
+        const b = S.turnOK ? [Math.max(cols, s.rows + 1), Math.max(rows, s.cols + 1)] : a;
+        [cols, rows] = a[0] * a[1] <= b[0] * b[1] ? a : b;
+      }
+      const [sw, sh] = stageOf(cols * C + 2 * BP, rows * C + 2 * BP);
+      return { rects, pk, cols, rows, scale: vw && vh ? Math.min(vw / sw, vh / sh, 1.25) : 1 };
+    };
+    // the row length that lets the whole stage show biggest (then the smallest board)
+    let best = null;
+    const longest = loose.reduce((a, p) => a + foot(p).w + 1, 0);
+    for (let w = widest; w <= Math.max(widest, longest); w++) {
+      const pl = plan(w);
+      if (!best || pl.scale > best.scale + 1e-6 || (pl.scale > best.scale - 1e-6 && pl.cols * pl.rows < best.cols * best.rows)) best = pl;
     }
-    iw = Math.ceil(iw + gapP); ih = Math.ceil(ih + gapP);
+    const { rects, pk, cols, rows } = best;
+    const iw = cols * C, ih = rows * C;
     const BW = iw + 2 * BP, BH = ih + 2 * BP;
-    let SW, SH, bx, by, kx, ky;
+    const [SW, SH] = stageOf(BW, BH);
+    let bx, by, kx, ky;
     if (land) {
       const H = Math.max(BH, bh + labelTop);
-      SW = M + BW + GAP + bw + M; SH = M + H + M;
       bx = M; by = M + (H - BH) / 2; kx = M + BW + GAP; ky = M + (H - bh - labelTop) / 2 + labelTop;
     } else {
       const W = Math.max(BW, bw);
-      SW = M + W + M; SH = M + labelTop + bh + GAP + BH + M;
       kx = M + (W - bw) / 2; ky = M + labelTop; bx = M + (W - BW) / 2; by = M + labelTop + bh + GAP;
     }
     S.boardEl.style.left = bx + 'px';
@@ -426,30 +554,28 @@
       b.gx = b.sx + b.ix; b.gy = b.sy + b.iy;
     });
     S.geom = { land, SW, SH, board: { x: bx + BP - 6, y: by + BP - 6, w: iw + 12, h: ih + 12 } };
-    // spread the loose pieces out on the board, in the middle
-    const ox = bx + BP + (iw - pk.W) / 2, oy = by + BP + (ih - pk.H) / 2;
-    rects.forEach(r => { setPos(r.p, ox + r.x + r.w / 2, oy + r.y + r.h / 2); r.p.home = { x: r.p.x, y: r.p.y }; });
+    S.bg = { x0: bx + BP, y0: by + BP, cols, rows };
+    S.gridEl.style.cssText = `left:${BP}px;top:${BP}px;width:${iw}px;height:${ih}px;background-size:${C}px ${C}px;background-position:${-C / 2}px ${-C / 2}px`;
+    // the loose pieces in the middle of the board
+    const ox = Math.floor((cols - pk.W) / 2), oy = Math.floor((rows - pk.H) / 2);
+    rects.forEach(r => setBoard(r.p, ox + r.x, oy + r.y, true));
     S.pieces.forEach(p => { if (p.inBox) { const b = S.boxes[p.box]; setPos(p, ...boxCenter(p, b, p.gx, p.gy, foot(p))); } });
   }
 
-  /** A piece left on the board slides to the nearest spot where it overlaps nothing. */
-  function settle(p, quick) {
-    const g = S.geom.board, f = foot(p), hw = f.w * C / 2, hh = f.h * C / 2, pad = 3;
-    const others = S.pieces.filter(q => q !== p && !q.inBox && !q.lift).map(rectOf);
-    const inside = (x, y) => x - hw >= g.x && y - hh >= g.y && x + hw <= g.x + g.w && y + hh <= g.y + g.h;
-    const free = (x, y) => inside(x, y) && !others.some(b => x - hw < b[2] - pad && x + hw > b[0] + pad && y - hh < b[3] - pad && y + hh > b[1] + pad);
-    const x0 = g.w >= 2 * hw ? clamp(p.x, g.x + hw, g.x + g.w - hw) : g.x + g.w / 2;
-    const y0 = g.h >= 2 * hh ? clamp(p.y, g.y + hh, g.y + g.h - hh) : g.y + g.h / 2;
-    const go = (x, y) => { if (quick) setPos(p, x, y); else fly(p, x, y); p.home = { x, y }; };
-    if (free(x0, y0)) { if (x0 !== p.x || y0 !== p.y) go(x0, y0); else p.home = { x: x0, y: y0 }; return; }
-    for (let rad = 8; rad < 900; rad += 8) {
-      const n = Math.max(8, Math.round(rad / 5));
-      for (let k = 0; k < n; k++) {
-        const a = (k / n) * Math.PI * 2, x = x0 + Math.cos(a) * rad, y = y0 + Math.sin(a) * rad;
-        if (free(x, y)) { go(x, y); return; }
-      }
-    }
-    go(x0, y0);          // the board is crowded: at least stay on it
+  /** The free board spot nearest where a piece is (or the stage point near). gap: how many squares further it would
+      rather go than touch another piece, so pieces only line up when you put them together. */
+  function findSpot(p, near, gap) {
+    const c = near || p, at = boardAt(p, c.x, c.y);
+    return boardSpot(foot(p), at.fx, at.fy, boardOcc([p]), { gap: gap == null ? 2.5 : gap });
+  }
+  /** A piece put down on the board goes to the nearest free spot of its grid. */
+  function settle(p, quick, near, gap) {
+    if (!S.bg) return;
+    const s = findSpot(p, near, gap);
+    if (s) { setBoard(p, s.bx, s.by, quick); return; }
+    p.bx = null;                 // the board is full up (it never should be): lay everything out afresh
+    S.geom = null;
+    compose();
   }
 
   /* ---------- hit testing ---------- */
@@ -509,15 +635,26 @@
     }
     return s;
   }
+  /** The knife's line through a whole run of pieces (they all share one line of the board). */
+  function runGeom(run, axis) {
+    const gs = run.map(r => lineGeom(r.p, axis, r.k)), g = Object.assign({}, gs[0]);
+    g.segs = [].concat(...gs.map(q => q.segs));
+    if (g.vert) { g.y1 = Math.min(...gs.map(q => q.y1)); g.y2 = Math.max(...gs.map(q => q.y2)); }
+    else { g.x1 = Math.min(...gs.map(q => q.x1)); g.x2 = Math.max(...gs.map(q => q.x2)); }
+    return g;
+  }
+  /** Is line ln on piece p the line already aimed (through p or any piece of the aimed run)? */
+  const aimedAt = (p, ln) => !!(S.aim && ln && S.aim.axis === ln.axis && (S.aim.run || [S.aim]).some(r => r.p === p && r.k === ln.k));
   function setAim(p, ln, quiet) {
     S.sel = p;
     S.aim = ln && canCut(p) ? { p, axis: ln.axis, k: ln.k } : null;
+    if (S.aim) S.aim.run = runOf(p, ln.axis, ln.k);
     if (S.aim && !quiet) SS.sfx.aim();
     redrawLines();
     actbar();
     if (S.aim) {
-      flash(p, 'wow', 500);
-      tutEvent('aim', { line: p.src + ln.axis + ln.k, p });
+      S.aim.run.forEach(r => flash(r.p, 'wow', 500));
+      tutEvent('aim', { line: p.src + ln.axis + ln.k, p, run: S.aim.run });
     }
   }
   function clearAim() {
@@ -533,10 +670,16 @@
     if (!S) return;
     const g = S.knl;
     const aimG = g.querySelector('.kn-aim'), hintG = g.querySelector('.kn-hint');
-    aimG.innerHTML = S.aim && S.pieces.indexOf(S.aim.p) >= 0 ? lineSVG(lineGeom(S.aim.p, S.aim.axis, S.aim.k), 'aim', true) : '';
+    const a = S.aim && S.pieces.indexOf(S.aim.p) >= 0 ? S.aim : null;
+    if (a) a.run = runOf(a.p, a.axis, a.k);
+    const run = a ? a.run : [];
+    aimG.innerHTML = a ? lineSVG(runGeom(run, a.axis), 'aim', true) : '';
     const h = S.hintAim;
-    hintG.innerHTML = h && S.pieces.indexOf(h.p) >= 0 && !(S.aim && S.aim.p === h.p && S.aim.axis === h.axis && S.aim.k === h.k) ? lineSVG(lineGeom(h.p, h.axis, h.k), 'hintl', false) : '';
-    S.pieces.forEach(p => p.el.classList.toggle('sel', p === S.sel));
+    hintG.innerHTML = h && S.pieces.indexOf(h.p) >= 0 && !aimedAt(h.p, h) ? lineSVG(runGeom(runOf(h.p, h.axis, h.k), h.axis), 'hintl', false) : '';
+    S.pieces.forEach(p => {
+      p.el.classList.toggle('sel', p === S.sel);
+      p.el.classList.toggle('inrun', run.length > 1 && p !== S.sel && run.some(r => r.p === p));
+    });
   }
   function hover(pt) {
     const hg = S.knl.querySelector('.kn-hover');
@@ -545,8 +688,7 @@
     const key = ln ? p.uid + ln.axis + ln.k : '';
     if (key === hoverKey) return;
     hoverKey = key;
-    const same = ln && S.aim && S.aim.p === p && S.aim.axis === ln.axis && S.aim.k === ln.k;
-    hg.innerHTML = ln && !same ? lineSVG(lineGeom(p, ln.axis, ln.k), 'hov', false) : '';
+    hg.innerHTML = ln && !aimedAt(p, ln) ? lineSVG(runGeom(runOf(p, ln.axis, ln.k), ln.axis), 'hov', false) : '';
     $('#stagehost').classList.toggle('knifey', !!ln);
     $('#stagehost').classList.toggle('grab', !!p && !ln);
   }
@@ -560,29 +702,37 @@
     const p = a.p;
     if (S.cuts >= S.limit) { outOfCuts(); return; }
     if (p.lock) { SS.ui.toast('This one has to stay whole.'); nope(p); return; }
-    const want = tutWant('cut');
-    if (want && p.src + a.axis + a.k !== want) { coach('Let’s cut right through the middle first. Tap the middle of the roll.', 0); return; }
-    const f = foot(p), parts = PL.cut(f.cells, a.axis, a.k);
-    if (!parts) return;
-    const gm = lineGeom(p, a.axis, a.k);
-    const snap = snapshot(p);
-    if (p.inBox) mark(p, -1);
-    dropPiece(p);
-    const kids = parts.map(part => {
-      const nf = PL.norm(part);
-      const base = PL.norm(PL.unrotate(part, p.rot, f.w, f.h));
-      const q = makePiece({ kind: p.kind, cells: base.cells, rot: p.rot, lock: false, src: p.src, off: [p.off[0] + base.dx, p.off[1] + base.dy] });
-      setPos(q, gm.L + (nf.dx + nf.w / 2) * C, gm.T + (nf.dy + nf.h / 2) * C);
-      if (snap.inBox) {
-        q.inBox = true; q.box = snap.box; q.gx = snap.gx + nf.dx; q.gy = snap.gy + nf.dy;
-        mark(q, q.uid);
-        q.el.classList.add('placed');
-        q.el.style.zIndex = q.z = 5;
+    const run = runOf(p, a.axis, a.k);
+    if (!tutAllowsCut(p, a, run)) return;
+    const gm = runGeom(run, a.axis), vert = a.axis === 'v';
+    const snaps = [], kids = [], sides = [];
+    for (const r of run) {
+      const q = r.p, f = foot(q), parts = PL.cut(f.cells, a.axis, r.k);
+      if (!parts) continue;          // can't happen: the line goes through every piece of the run
+      const g1 = lineGeom(q, a.axis, r.k), sn = snapshot(q), side = { near: [], far: [] };
+      snaps.push(sn);
+      sides.push(side);
+      if (q.inBox) mark(q, -1);
+      dropPiece(q);
+      for (const part of parts) {
+        const nf = PL.norm(part);
+        const base = PL.norm(PL.unrotate(part, q.rot, f.w, f.h));
+        const o = makePiece({ kind: q.kind, cells: base.cells, rot: q.rot, lock: false, src: q.src, off: [q.off[0] + base.dx, q.off[1] + base.dy] });
+        setPos(o, g1.L + (nf.dx + nf.w / 2) * C, g1.T + (nf.dy + nf.h / 2) * C);
+        if (sn.inBox) {
+          o.inBox = true; o.box = sn.box; o.gx = sn.gx + nf.dx; o.gy = sn.gy + nf.dy;
+          mark(o, o.uid);
+          o.el.classList.add('placed');
+          o.el.style.zIndex = o.z = 5;
+        } else if (sn.bx != null) {
+          o.bx = sn.bx + nf.dx; o.by = sn.by + nf.dy;
+          side[(vert ? nf.dx : nf.dy) >= r.k ? 'far' : 'near'].push(o);
+        }
+        flash(o, 'wow', 700);
+        kids.push(o);
       }
-      flash(q, 'wow', 700);
-      return q;
-    });
-    S.history.push({ snap, kids: kids.map(q => q.uid) });
+    }
+    S.history.push({ snaps, kids: kids.map(q => q.uid) });
     S.cuts++;
     S.aim = null;
     S.sel = null;
@@ -592,32 +742,65 @@
     sweep(gm);
     crumbs(gm);
     SS.sfx.slice();
-    if (!snap.inBox) {
-      // the pieces part a little, then find themselves a free spot on the board
-      kids.forEach(q => {
-        const d = gm.vert ? Math.sign(q.x - gm.x1) : Math.sign(q.y - gm.y1);
-        setTimeout(() => {
-          if (!S || S.pieces.indexOf(q) < 0) return;
-          fly(q, q.x + (gm.vert ? d * 12 : 0), q.y + (gm.vert ? 0 : d * 12));
-          setTimeout(() => { if (S && S.pieces.indexOf(q) >= 0 && !q.inBox && !q.lift) settle(q); }, 260);
-        }, 90);
-      });
+    if (kids.some(q => !q.inBox)) {
+      // the pieces on the board move a square apart, so the cut shows
+      partAfterSlice(sides, vert);
+      setTimeout(() => kids.forEach(q => { if (S && S.pieces.indexOf(q) >= 0 && onBoard(q)) setBoard(q, q.bx, q.by); }), 90);
+    }
+    if (run.length > 1) {
+      combo(run.length, gm);
+      SS.sfx.combo(run.length);
+      if (SS.progress) { SS.progress.stat('stack2', 1); if (run.length > 2) SS.progress.stat('stack3', 1); }
     }
     SS.progress && SS.progress.stat('cuts', 1);
     hud();
     actbar();
     orderCard();
-    tutEvent('cut');
+    tutEvent('cut', { run });
     if (S.coachy && !S.tut) setTimeout(() => { if (S && !S.done) coachAfterCut(); }, 450);
     checkWin();
   };
+  /** After a slice on the board the halves part by a square: the far side of every cut piece moves on if it can, else
+      the near side moves back (all together, so stacked pieces stay lined up); else piece by piece; else a free spot. */
+  function partAfterSlice(sides, vert) {
+    const shift = (group, d) => {
+      if (!group.length) return true;
+      const occ = boardOcc(group), bg = S.bg;
+      for (const q of group) {
+        const f = foot(q), nx = q.bx + (vert ? d : 0), ny = q.by + (vert ? 0 : d);
+        if (nx < 0 || ny < 0 || nx + f.w > bg.cols || ny + f.h > bg.rows) return false;
+        if (f.cells.some(c => occ[(ny + c[1]) * bg.cols + nx + c[0]] >= 0)) return false;
+      }
+      group.forEach(q => { if (vert) q.bx += d; else q.by += d; });
+      return true;
+    };
+    const far = [].concat(...sides.map(s => s.far)), near = [].concat(...sides.map(s => s.near));
+    if (shift(far, 1) || shift(near, -1)) return;
+    for (const s of sides) {
+      if (shift(s.far, 1) || shift(s.near, -1)) continue;
+      for (const q of s.far) {
+        const sp = findSpot(q);
+        if (sp) { q.bx = sp.bx; q.by = sp.by; }
+      }
+    }
+  }
+  /** "2 in 1!" over the line when one slice cut several pieces. */
+  function combo(n, gm) {
+    const el = document.createElement('div');
+    el.className = 'combo';
+    el.innerHTML = `<b>${n} in 1!</b>`;
+    el.style.left = ((gm.x1 + gm.x2) / 2).toFixed(1) + 'px';
+    el.style.top = ((gm.y1 + gm.y2) / 2).toFixed(1) + 'px';
+    $('#stage').appendChild(el);
+    setTimeout(() => el.remove(), 1500);
+  }
   function outOfCuts() {
     SS.sfx.wrong();
     coach(S.undoLeft > 0 && S.history.length ? 'Out of cuts! Undo one, or start over with ↻.' : 'Out of cuts! Start over with ↻ to try another way.', 4500, 'undo');
   }
   function coachAfterCut() {
     const rem = S.limit - S.cuts;
-    const r = SV.minCuts(S.grid, stateList(), { turn: S.turnOK, goal: S.goal, max: Math.max(0, rem), limit: 40000 });
+    const r = SV.minSlices(S.grid, stateList(), { turn: S.turnOK, goal: S.goal, max: Math.max(0, rem), limit: 40000, fewest: false });
     if (r === null) coach('Uh-oh, this can’t all fit any more. Tap Undo to put that cut back together.', 6500, 'undo');
     else if (r && S.cuts + r.cuts > S.target) coach('That can still work, but it will take an extra cut. Undo it if you want three stars.', 6000, 'undo');
   }
@@ -665,18 +848,21 @@
       if (q.inBox) mark(q, -1);
       dropPiece(q);
     });
-    const sn = rec.snap;
-    // it comes back with its old id: an earlier cut that made this piece must still find it when that cut is undone
-    const p = makePiece({ uid: sn.uid, kind: sn.kind, cells: sn.cells, rot: sn.rot, lock: sn.lock, src: sn.src, off: sn.off });
-    setPos(p, sn.x, sn.y);
-    const b = sn.inBox ? S.boxes[sn.box] : null;
-    if (b && fitsIn(b, foot(p), sn.gx - b.x0, sn.gy, p).ok) {
-      p.inBox = true; p.box = sn.box; p.gx = sn.gx; p.gy = sn.gy;
-      mark(p, p.uid);
-      p.el.classList.add('placed');
-      p.el.style.zIndex = p.z = 5;
-    } else settle(p);
-    flash(p, 'pop', 450);
+    // every piece the slice went through comes back where it was, if that spot is still free
+    for (const sn of rec.snaps) {
+      // it comes back with its old id: an earlier cut that made this piece must still find it when that cut is undone
+      const p = makePiece({ uid: sn.uid, kind: sn.kind, cells: sn.cells, rot: sn.rot, lock: sn.lock, src: sn.src, off: sn.off });
+      setPos(p, sn.x, sn.y);
+      const b = sn.inBox ? S.boxes[sn.box] : null;
+      if (b && fitsIn(b, foot(p), sn.gx - b.x0, sn.gy, p).ok) {
+        p.inBox = true; p.box = sn.box; p.gx = sn.gx; p.gy = sn.gy;
+        mark(p, p.uid);
+        p.el.classList.add('placed');
+        p.el.style.zIndex = p.z = 5;
+      } else if (!sn.inBox && S.bg && sn.bx != null && spotAt(foot(p), sn.bx, sn.by, boardOcc([p]))) setBoard(p, sn.bx, sn.by, true);
+      else settle(p);
+      flash(p, 'pop', 450);
+    }
     S.cuts--;
     S.undos++;
     S.undoLeft--;
@@ -714,7 +900,7 @@
       p.el.style.zIndex = p.z = ++zTop;
       setRot(p);
       SS.sfx.turn();
-      settle(p);
+      settle(p, false, null, 0);      // as near as it fits: turning is often how pieces get lined up
       tutEvent('turn');
     }
     S.sel = keepSel ? p : S.sel;
@@ -765,11 +951,20 @@
     }
     return fallback;
   }
+  /** Over the cutting board: the free grid spot nearest the dragged piece ({ board: true, bx, by, f }), or null. */
+  function boardSnap(p) {
+    if (!S.bg) return null;
+    const g = S.geom.board, f = foot(p), m = C * 0.5;
+    if (p.x < g.x - m || p.x > g.x + g.w + m || p.y < g.y - m || p.y > g.y + g.h + m) return null;
+    const at = boardAt(p, p.x, p.y), s = boardSpot(f, at.fx, at.fy, boardOcc([p]), { within: 1.6 });
+    return s ? { board: true, bx: s.bx, by: s.by, f, ok: true, px: S.bg.x0 + s.bx * C, py: S.bg.y0 + s.by * C } : null;
+  }
   function showGhost(sn, kind) {
     const gh = S.ghost;
     if (!sn) { gh.className = 'ghost'; S.ghostKey = ''; return; }
-    const cls = 'ghost show ' + (kind || (sn.ok ? 'ok' : 'bad'));
-    const key = sn.f.key + '@' + sn.b.i + ':' + sn.x + ',' + sn.y + cls;
+    const cls = 'ghost show ' + (kind || (sn.board ? 'board' : sn.ok ? 'ok' : 'bad'));
+    const px = sn.px != null ? sn.px : sn.b.gx + sn.x * C, py = sn.py != null ? sn.py : sn.b.gy + sn.y * C;
+    const key = sn.f.key + '@' + px + ',' + py + cls;
     if (key === S.ghostKey) return;
     S.ghostKey = key;
     const w = sn.f.w * C, h = sn.f.h * C, svg = gh.firstChild;
@@ -777,11 +972,11 @@
     svg.setAttribute('height', h);
     svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
     svg.firstChild.setAttribute('d', PL.outline(sn.f.cells, C, 2, C * 0.2));
-    gh.style.transform = `translate(${sn.b.gx + sn.x * C}px,${sn.b.gy + sn.y * C}px)`;
+    gh.style.transform = `translate(${px}px,${py}px)`;
     gh.className = cls;
   }
   function updateSnap(p) {
-    S.snap = snapFor(p);
+    S.snap = snapFor(p) || boardSnap(p);
     showGhost(S.snap);
   }
 
@@ -799,7 +994,7 @@
     if (e.button === 2) { turn(p, -1); return; }
     if (e.button) return;
     try { $('#stagehost').setPointerCapture(e.pointerId); } catch (err) { /* not supported */ }
-    drag = { p, id: e.pointerId, sx: e.clientX, sy: e.clientY, dx: pt.x - p.x, dy: pt.y - p.y, moved: false, ox: p.x, oy: p.y, from: null, pt };
+    drag = { p, id: e.pointerId, sx: e.clientX, sy: e.clientY, dx: pt.x - p.x, dy: pt.y - p.y, moved: false, ox: p.x, oy: p.y, rot0: p.rot, from: null, pt };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
@@ -860,6 +1055,12 @@
     const sn = S.snap;
     S.snap = null;
     showGhost(null);
+    if (sn && sn.board) {                         // on the cutting board, where the outline showed
+      setBoard(p, sn.bx, sn.by);
+      if (!afterBoardDrop(p)) SS.sfx.drop();
+      orderCard();
+      return;
+    }
     if (sn && sn.ok) { place(p, sn.b, sn.x, sn.y); return; }
     if (sn) {                                     // over a bento, but it can't go there
       SS.sfx.wrong();
@@ -871,18 +1072,33 @@
         const b = S.boxes[d.from.box];
         if (fitsIn(b, foot(p), d.from.gx - b.x0, d.from.gy, p).ok) { place(p, b, d.from.gx - b.x0, d.from.gy, true); return; }
         settle(p);
-      } else fly(p, d.ox, d.oy);
+      } else if (p.rot === d.rot0 && p.bx != null && spotAt(foot(p), p.bx, p.by, boardOcc([p]))) setBoard(p, p.bx, p.by);
+      else settle(p, false, { x: d.ox, y: d.oy });
       orderCard();
       return;
     }
-    SS.sfx.drop();                                // put down on the board
-    settle(p);
+    settle(p, false, null, 0);                    // put down off the board's grid: the nearest free spot on it
+    if (!afterBoardDrop(p)) SS.sfx.drop();
     orderCard();
+  }
+  /** A piece just put down on the board: if it now touches another along a line, both glow and click together. */
+  function afterBoardDrop(p) {
+    const run = stacked(p);
+    if (!run) return false;
+    SS.sfx.stack();
+    run.forEach(r => flash(r.p, 'wow', 520));
+    const st = tutStep();
+    if (st && st.until === 'stack' && !PL.lines(foot(p).cells).some(ln => { const r = runOf(p, ln.axis, ln.k); return r.length > 1 && fitsAfter(r, ln.axis); })) {
+      coach('They touch, but no single slice through both would leave pieces that fit. Try lining up the left ends.', 0);
+      return true;
+    }
+    tutEvent('stack', { run });
+    return true;
   }
   function tap(p, pt) {
     if (S.done) return;
     const ln = lineAt(p, pt);
-    if (S.aim && S.aim.p === p && ln && S.aim.axis === ln.axis && S.aim.k === ln.k) { G.slice(); return; }  // second tap cuts
+    if (aimedAt(p, ln)) { G.slice(); return; }  // a second tap on the aimed line (on any piece it goes through) cuts
     if (!ln || !canCut(p)) {
       setAim(p, null);
       if (p.lock) { SS.ui.toast('This one has to stay whole. You can still move and turn it.'); nope(p); }
@@ -899,6 +1115,7 @@
     p.box = b.i;
     p.gx = b.x0 + x;
     p.gy = y;
+    p.bx = p.by = null;
     p.lift = false;
     mark(p, p.uid);
     p.el.classList.remove('lift', 'hint');
@@ -997,7 +1214,97 @@
   function flagPiece(p) {
     flash(p, 'hint', 3600);
     if (!p.inBox) p.el.style.zIndex = p.z = ++zTop;
+    clearTimeout(S.hintT);
     S.hintT = setTimeout(clearHintMarks, 3600);
+  }
+  /** A cut on a shape as given, for the same shape turned by rot (quarter turns clockwise, like PL.rotate). */
+  function cutTurned(cells, c, rot) {
+    let h = PL.size(cells).h, w = PL.size(cells).w, axis = c.axis, k = c.k;
+    for (let r = ((rot % 360) + 360) % 360; r > 0; r -= 90) {
+      if (axis === 'v') axis = 'h'; else { axis = 'v'; k = h - k; }
+      [w, h] = [h, w];
+    }
+    return { axis, k };
+  }
+  /** The known solution's first slice for the pieces as they lie now (nothing cut yet, though maybe turned). */
+  function knownFirst() {
+    const step = [].concat(S.info.sol.steps[0]).map(c => {
+      const i = S.pieces.findIndex(q => q.src === c.i);
+      return i < 0 ? null : Object.assign({ i }, cutTurned(S.pieces[i].cells, c, S.pieces[i].rot));
+    });
+    return step.every(Boolean) ? { cuts: S.target, steps: [step] } : undefined;
+  }
+  /** Hint: aim the knife at the next slice. When it should cut several pieces, line them up on the board first. */
+  function hintSlice(r) {
+    const step = [].concat(r.steps[0]), ps = step.map(c => S.pieces[c.i]), n = step.length;
+    const more = r.cuts === 1 ? 'That’s the last cut you need!' : `${r.cuts} cuts to go.`;
+    const aimAt = (p, axis, k) => { S.hintAim = { p, axis, k }; setAim(p, { axis, k }, true); };
+    // would this line cut exactly these pieces, the way the plan says?
+    const exact = (p, axis, k) => {
+      const run = runOf(p, axis, k);
+      return run.length === n && run.every(x => { const j = ps.indexOf(x.p); return j >= 0 && step[j].axis === axis && step[j].k === x.k; });
+    };
+    ps.forEach(flagPiece);
+    if (exact(ps[0], step[0].axis, step[0].k)) {
+      aimAt(ps[0], step[0].axis, step[0].k);
+      SS.ui.toast(n > 1 ? `One slice through all ${n} pieces, right here! ${more}` : `Try cutting here. ${more}`);
+      return;
+    }
+    if (n === 1) {                     // other pieces touch it along that line: move it clear of them first
+      const p = ps[0], sp = onBoard(p) ? findSpot(p, null, 1000) : null;
+      if (sp) setBoard(p, sp.bx, sp.by);
+      aimAt(p, step[0].axis, step[0].k);
+      SS.ui.toast(`Try cutting here, just this piece. ${more}`);
+      return;
+    }
+    if (lineUp(ps, step)) { SS.ui.toast(`Lined up ${n} pieces for you: one slice cuts them all! ${more}`); return; }
+    aimAt(ps[0], step[0].axis, step[0].k);
+    SS.ui.toast(`Line these ${n} pieces up touching, so one slice goes through them all. ${more}`);
+  }
+  /** Move pieces into a stack where one slice cuts them all as planned (SS.solver.stackLayout says how), on a free
+      part of the board with a square of space around it, and aim the knife there. False if there's no way or room. */
+  function lineUp(ps, step) {
+    if (!S.bg) return false;
+    const lay = SV.stackLayout(step.map((c, j) => ({ cells: foot(ps[j]).cells, axis: c.axis, k: c.k })), S.turnOK);
+    if (!lay) return false;
+    const ways = [lay.place.map(pl => ({ p: ps[pl.i], rot: pl.rot, bx: pl.bx, by: pl.by, f: foot(ps[pl.i], ps[pl.i].rot + pl.rot) }))];
+    if (S.turnOK) {
+      // the whole stack turned a quarter (clockwise, like PL.rot90): the knife then runs across the board
+      ways.push(ways[0].map(q => ({ p: q.p, rot: q.rot + 90, bx: lay.rows - (q.by + q.f.h), by: q.bx, f: foot(q.p, q.p.rot + q.rot + 90) })));
+    }
+    let cx = 0, cy = 0;
+    ps.forEach(p => { cx += p.x; cy += p.y; });
+    const others = S.pieces.filter(q => onBoard(q) && ps.indexOf(q) < 0), occ = boardOcc(ps);
+    let parts = null, at = null, axis = null, X = 0;
+    for (const [w, way] of ways.entries()) {
+      const vert = lay.vert === (w === 0), cols = w ? lay.rows : lay.cols, rows = w ? lay.cols : lay.rows;
+      const shape = { cells: [].concat(...way.map(q => q.f.cells.map(c => [q.bx + c[0], q.by + c[1]]))), w: cols, h: rows };
+      const spot = boardSpot(shape, (cx / ps.length - S.bg.x0) / C - cols / 2, (cy / ps.length - S.bg.y0) / C - rows / 2, occ, { gap: 1000 });
+      if (!spot) continue;
+      // before moving anything: the knife there must go through these pieces and nothing else
+      const ax = vert ? 'v' : 'h', line = (vert ? spot.bx : spot.by) + lay.line;
+      const items = way.map(q => ({ cells: q.f.cells, bx: spot.bx + q.bx, by: spot.by + q.by, ok: true }))
+        .concat(others.map(q => ({ cells: foot(q).cells, bx: q.bx, by: q.by, ok: !q.lock && q.n > 1 })));
+      const run = SV.boardRun(items, ax, line, 0);
+      if (run.length !== way.length || run.some(x => x.i >= way.length)) continue;
+      parts = way; at = spot; axis = ax; X = line;
+      break;
+    }
+    if (!parts) return false;
+    parts.forEach(q => {
+      const p = q.p;
+      if (p.inBox) { mark(p, -1); p.inBox = false; p.box = -1; p.el.classList.remove('placed'); }
+      p.rot += q.rot;
+      setRot(p);
+      p.el.style.zIndex = p.z = ++zTop;
+      setBoard(p, at.bx + q.bx, at.by + q.by);
+    });
+    hud();
+    orderCard();
+    const p0 = parts[0].p, k0 = X - (axis === 'v' ? p0.bx : p0.by);
+    S.hintAim = { p: p0, axis, k: k0 };
+    setAim(p0, { axis, k: k0 }, true);
+    return true;
   }
   G.hint = function () {
     if (!S || S.done || S.paused || (drag && drag.moved)) return;
@@ -1009,9 +1316,13 @@
     SS.progress && SS.progress.stat('hints', 1);
     tutEvent('hint');
     const st = stateList();
-    const rem = S.limit - S.cuts;
-    let r = SV.minCuts(S.grid, st, { turn: S.turnOK, goal: S.goal, max: rem, limit: 250000 });
-    if (r === undefined && S.cuts === 0 && S.info.sol) r = { cuts: S.target, steps: S.info.sol.steps };
+    const rem = S.limit - S.cuts, o = { turn: S.turnOK, goal: S.goal, max: rem, limit: 700000 };
+    let r = SV.minSlices(S.grid, st, o);
+    if (r === undefined && S.cuts === 0 && S.info.sol && S.info.sol.steps.length) r = knownFirst();
+    if (r === undefined) {                       // too hard to plan stacks from here: one cut at a time will do
+      const r1 = SV.minCuts(S.grid, st, Object.assign({}, o, { limit: 250000 }));
+      r = r1 ? { cuts: r1.cuts, steps: r1.steps.map(s => [s]), placed: r1.placed } : r1;
+    }
     if (r === undefined) { SS.ui.toast('Hmm, even the chef is stumped. Try undoing a cut.'); return; }
     if (r === null) {
       SS.ui.toast(S.history.length && S.undoLeft > 0 ? 'It can’t all fit from here. Try Undo.' : 'It can’t all fit from here. Start over with ↻.');
@@ -1019,14 +1330,7 @@
       b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge');
       return;
     }
-    if (r.cuts > 0) {
-      const s0 = r.steps[0], p = S.pieces[s0.i];
-      S.hintAim = { p, axis: s0.axis, k: s0.k };
-      setAim(p, { axis: s0.axis, k: s0.k }, true);
-      flagPiece(p);
-      SS.ui.toast(r.cuts === 1 ? 'Try cutting here. That’s the last cut you need!' : `Try cutting here. ${r.cuts} cuts to go.`);
-      return;
-    }
+    if (r.cuts > 0) { hintSlice(r); return; }
     // no more cuts needed: show where a loose piece goes, keeping what's already packed if we can
     const loose = S.pieces.filter(p => !p.inBox);
     const taken = new Uint8Array(S.grid.W * S.grid.H);
@@ -1095,7 +1399,6 @@
 
   /* ---------- tutorial ---------- */
   function tutStep() { return S && S.tut ? S.tut.steps[S.tut.i] : null; }
-  function tutWant(ev) { const st = tutStep(); return st && st.until === ev ? st.want || null : null; }
   function showTut(reposition) {
     const st = tutStep();
     if (!st) { if (!reposition && S && S.tut) { hand(null); } return; }
@@ -1117,7 +1420,26 @@
     if (!tutStep()) { coach('', 0); hand(null); S.tut = null; return; }
     showTut();
   }
-  /** The pointing hand. target: 'line:<sushi>:<axis><k>', 'slice', 'turn', 'box', 'counter', 'undo', 'hint' */
+  /** Some tutorial steps want one particular kind of cut. False (and the coach says why) if this slice isn't it.
+      A step can ask for: want (this line of this sushi, '0v2'), multi (a slice through at least that many pieces,
+      leaving pieces that all fit the bento). While a 'stack' step waits for pieces to be lined up, nothing is cut. */
+  function tutAllowsCut(p, a, run) {
+    const st = tutStep();
+    if (!st) return true;
+    if (st.until === 'stack') { coach('Line them up first: push one roll right up against the other, so a single slice can go through both.', 0); return false; }
+    if (st.until !== 'cut') return true;
+    if (st.want && (run.length > 1 || p.src + a.axis + a.k !== st.want)) { coach('Let’s cut right through the middle first. Tap the middle of the roll.', 0); return false; }
+    if (st.multi && run.length < st.multi) { coach('That line only goes through one roll. Aim where they touch, so the knife goes through both.', 0); return false; }
+    if (st.multi && !fitsAfter(run, a.axis)) { coach('Not that line: one of the pieces would be too long for the bento. Try where the hand points.', 0); return false; }
+    return true;
+  }
+  /** Would everything fit the bento, with no more cuts, after this slice? */
+  function fitsAfter(run, axis) {
+    const list = S.pieces.map(q => ({ cells: foot(q).cells, kind: q.ki, lock: q.lock }));
+    const after = SV.applyStep(list, run.map(r => ({ i: S.pieces.indexOf(r.p), axis, k: r.k })));
+    return !!SV.pack(S.grid, after.map(q => ({ cells: q.cells, kind: q.kind })), { turn: S.turnOK, limit: 40000 });
+  }
+  /** The pointing hand. target: 'line:<sushi>:<axis><k>', 'piece:<sushi>', 'slice', 'turn', 'box', 'counter', 'undo', 'hint' */
   function hand(target) {
     const h = $('#hand');
     if (!h) return;
@@ -1129,13 +1451,17 @@
       const r = el.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height * 0.55 };
     };
+    const whole = i => S.pieces.find(q => q.src === i && q.n === PL.parse(S.lv.sushi[i][1]).length);
     if (target.startsWith('line:')) {
       const m = /^line:(\d+):([vh])(\d+)$/.exec(target);
-      const p = m && S.pieces.find(q => q.src === +m[1] && q.n === PL.parse(S.lv.sushi[+m[1]][1]).length);
-      if (p) {
+      const p = m && whole(+m[1]), f = p && foot(p);
+      if (p && +m[3] < (m[2] === 'v' ? f.w : f.h)) {         // (turned, the piece may not have that line any more)
         const gm = lineGeom(p, m[2], +m[3]);
         pos = toScreen((gm.x1 + gm.x2) / 2, (gm.y1 + gm.y2) / 2);
       }
+    } else if (target.startsWith('piece:')) {
+      const p = whole(+target.slice(6));
+      if (p) pos = toScreen(p.x, p.y);
     } else if (target === 'box') {
       const b = S.boxes[0];
       pos = toScreen(b.sx + b.fw / 2, b.sy + b.fh / 2);
@@ -1195,11 +1521,14 @@
     if (p.lock) info = 'Stays whole';
     else if (p.n === 1) info = 'Single bite';
     else if (S.cuts >= S.limit) info = 'No cuts left';
-    else if (S.aim) {
+    else if (S.aim && S.aim.run && S.aim.run.length > 1) {
+      const n = S.aim.run.length;              // (phones have room only for the short one)
+      info = `<span class="long">Cuts ${n} pieces at once!</span><span class="short">${n} at once!</span>`;
+    } else if (S.aim) {
       const parts = PL.cut(foot(p).cells, S.aim.axis, S.aim.k);
       info = parts && parts.length > 2 ? `${parts.length} pieces!` : '2 pieces';
     }
-    tip.textContent = info;
+    tip.innerHTML = info;
   }
   G.actbar = actbar;
 
@@ -1242,10 +1571,13 @@
     if (!S || S.done || !S.info.sol) return;
     // replay the cuts on the sushi as they lie, then place the pieces where the solution puts them
     let st = S.lv.sushi.map((s, i) => ({ cells: PL.parse(s[1]), kind: SS.kindIndex(s[0]), lock: !!(s[2] && s[2].lock), src: i, off: [0, 0] }));
-    S.info.sol.steps.forEach(step => {
-      const p = st[step.i];
-      const parts = PL.cut(p.cells, step.axis, step.k).map(c => { const nn = PL.norm(c); return Object.assign({}, p, { cells: nn.cells, off: [p.off[0] + nn.dx, p.off[1] + nn.dy], lock: false }); });
-      st = st.slice(0, step.i).concat(st.slice(step.i + 1), parts);
+    S.info.sol.steps.forEach(step => {          // a slice: its cuts all work on the list as it was (SS.solver.applyStep)
+      const cuts = [].concat(step), gone = new Set(cuts.map(c => c.i)), parts = [];
+      cuts.forEach(c => {
+        const p = st[c.i];
+        PL.cut(p.cells, c.axis, c.k).forEach(cc => { const nn = PL.norm(cc); parts.push(Object.assign({}, p, { cells: nn.cells, off: [p.off[0] + nn.dx, p.off[1] + nn.dy], lock: false })); });
+      });
+      st = st.filter((p, i) => !gone.has(i)).concat(parts);
     });
     S.pieces.slice().forEach(dropPiece);
     S.occ.fill(-1);

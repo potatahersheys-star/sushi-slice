@@ -6,16 +6,18 @@
      rules     section letter → the only ingredient it takes ('salmon|tuna' for either)
      boxes     instead of box/rules for more than one bento: [{ map, rules }]
      sushi     [[ingredient, shape, { lock: true }]]   shape rows split by '/', 1 = a square; lock = can't be cut
-     limit     most cuts allowed (default: the fewest possible + slack)
-     slack     spare cuts on top of the fewest possible (default: the chapter's; 1 outside the chapters)
+     limit     most cuts allowed (default: see SS.limitFor below)
+     slack     spare cuts (default: the chapter's; 1 outside the chapters)
      undo      undos allowed (default: the chapter's, else as many as you like)
      turn      false = pieces can't be turned
      goal      an order: { count: { tuna: 3 } } exact pieces, { same: ['tuna'] } equal sizes, { max: 2 } / { min: 2 } piece sizes
      customer  who is ordering (js/art.js customers) and say: what they ask for
      tip       a line from the coach at the start;  tut: tutorial steps (see js/game.js)
      twist     Challenge levels: the special rule in one line (shown in the list, at the start and when paused)
-   The fewest cuts for every level ("target", 3 stars) and one known solution live in js/leveldata.js,
-   made by tools/build-levels.js. If that file is missing or out of date the game works them out itself. */
+   One slice of the knife cuts every piece lined up touching along it on the cutting board, and counts as one cut.
+   Each level's "target" (3 stars) is the fewest slices, stacking pieces wherever that helps; "single" is the fewest
+   when every slice cuts only one piece. Both, and one known solution, live in js/leveldata.js, made by
+   tools/build-levels.js. If that file is missing or out of date the game works them out itself. */
 (function () {
   'use strict';
   const SS = window.SS;
@@ -67,7 +69,11 @@
           tut: [{ until: 'win', point: 'hint', text: 'Stuck? The lightbulb shows a good next step. Hints cost a star, though.' }]
         }),
         L('Square Meal', ['...', '...', '...'], [['tuna', '1111'], ['salmon', '11111']], {
-          tip: 'Both rolls are too long. Which cuts leave pieces that fit together?'
+          tut: [
+            { until: 'stack', point: 'piece:0', text: 'Both rolls are too long. Two cuts? A clever chef needs only one! Drag the tuna right up against the salmon, left ends lined up.' },
+            { until: 'cut', multi: 2, point: 'line:1:v3', text: 'They touch, so one slice goes through both. Aim three squares in from the left, then Slice!' },
+            { until: 'win', point: 'box', text: 'Two rolls, one cut! Lining pieces up saves cuts. Now pack all four pieces.' }
+          ]
         }),
         L('Chef’s Exam', ['...', '...', '...'], [['salmon', '1111/1111'], ['egg', '1']], {
           tip: 'Your first exam! Use the fewest cuts you can for three stars.', customer: 'neko', say: 'One bento, please. Neat and tidy!'
@@ -213,7 +219,7 @@
     }
   ];
 
-  /* Perfect Cut mode: the cut limit is exactly the fewest cuts possible. */
+  /* Perfect Cut mode: the cut limit is exactly the fewest slices possible, stacking included (lv.exact). */
   SS.perfectSet = [
     L('Clean Start', B(3, 5), [['cucumber', '1..1/1..1/1111'], ['salmon', '1111/111.']]),
     L('U and Me', B(3, 5), [['salmon', '1..1/1..1/1111'], ['egg', '11/11/11/1.']]),
@@ -273,7 +279,7 @@
       twist: 'Five garnishes to work around!'
     }),
     L('Grand Feast', ['......', '......', '..##..', '......', '......'], [['crab', '111/111/111/111/1..'], ['tuna', '11../.11./..11', lock], ['avocado', '11111/11.../11...']], {
-      slack: 0, undo: 1, twist: 'The biggest bento in the house, no spare cuts and one undo.'
+      slack: 0, undo: 1, twist: 'The biggest bento in the house, one undo, and no spare cuts unless you stack.'
     })
   ];
 
@@ -292,27 +298,44 @@
         SS.levelList.push(lv);
       });
     });
-    SS.perfectSet.forEach((lv, i) => { lv.id = 'perfect-' + (i + 1); lv.mode = 'perfect'; lv.li = i; lv.slack = 0; });
+    SS.perfectSet.forEach((lv, i) => { lv.id = 'perfect-' + (i + 1); lv.mode = 'perfect'; lv.li = i; lv.slack = 0; lv.exact = true; });
     SS.challengeSet.forEach((lv, i) => { lv.id = 'challenge-' + (i + 1); lv.mode = 'challenge'; lv.li = i; });
   };
   /** The bentos of a level in the long form. */
   SS.boxesOf = lv => lv.boxes || [{ map: lv.box, rules: lv.rules || null }];
-  /** Fingerprint of everything that decides a level's answer (to notice when js/leveldata.js is out of date). */
-  SS.levelSig = lv => SS.hash(JSON.stringify([SS.boxesOf(lv).map(b => [b.map, b.rules || null]), lv.sushi, lv.goal || null, lv.turn !== false]));
+  /** Fingerprint of everything that decides a level's answer (to notice when js/leveldata.js is out of date).
+      'slices' marks answers worked out with stacked cuts: data from before stacking won't match. */
+  SS.levelSig = lv => SS.hash(JSON.stringify(['slices', SS.boxesOf(lv).map(b => [b.map, b.rules || null]), lv.sushi, lv.goal || null, lv.turn !== false]));
   SS.piecesOf = lv => lv.sushi.map(s => ({ cells: SS.poly.parse(s[1]), kind: SS.kindIndex(s[0]), lock: !!(s[2] && s[2].lock) }));
 
-  /** The fewest cuts for a level and one known solution: { target, sol: { steps, placed } }.
+  /**
+   * The cut limit. Stacking only ever saves cuts, so every level keeps the cuts it would need without stacking plus
+   * its spare cuts: you can always finish without it, but three stars may need it. Perfect Cut levels (exact) give
+   * exactly the fewest slices, so there stacking is a must.
+   */
+  SS.limitFor = function (lv, info) {
+    if (lv.limit != null) return lv.limit;
+    const ch = lv.ch || null, slack = lv.slack != null ? lv.slack : ch ? ch.slack : 1;
+    return (lv.exact ? info.target : info.single != null ? info.single : info.target) + slack;
+  };
+
+  /** The fewest slices for a level, the fewest without stacking, and one known solution:
+      { target, single, sol: { steps: [[{i, axis, k}, …] per slice], placed: [[i, rot, x, y], …] } }.
       Generated puzzles carry their own; story levels use js/leveldata.js, or work it out now. */
   const infoCache = {};
   SS.levelInfo = function (lv) {
-    if (lv.target != null && lv.sol) return { target: lv.target, sol: lv.sol };
+    if (lv.target != null && lv.sol) return { target: lv.target, single: lv.single != null ? lv.single : lv.target, sol: lv.sol };
     const sig = SS.levelSig(lv), pre = SS.levelData && SS.levelData[lv.id];
     if (pre && pre.sig === sig) return pre;
     const key = lv.id + ':' + sig;
     if (infoCache[key]) return infoCache[key];
-    const SV = SS.solver, G = SV.grid(SS.boxesOf(lv));
-    const r = SV.minCuts(G, SS.piecesOf(lv), { turn: lv.turn !== false, goal: SV.normGoal(lv.goal), max: 10, limit: 4e6 });
-    const out = r ? { target: r.cuts, sol: { steps: r.steps, placed: r.placed.map(p => [p.i, p.rot, p.x, p.y]) } } : { target: null };
+    const SV = SS.solver, G = SV.grid(SS.boxesOf(lv)), pieces = SS.piecesOf(lv);
+    const o = { turn: lv.turn !== false, goal: SV.normGoal(lv.goal), max: 10, limit: 4e6 };
+    const r = SV.minSlices(G, pieces, o), r1 = r ? SV.minCuts(G, pieces, o) : null;
+    const out = r ? {
+      target: r.cuts, single: r1 ? r1.cuts : r.cuts,
+      sol: { steps: r.steps, placed: r.placed.map(p => [p.i, p.rot, p.x, p.y]) }
+    } : { target: null };
     return (infoCache[key] = out);
   };
 })();

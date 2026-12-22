@@ -65,6 +65,8 @@
     { id: 'self_taught', name: 'Self-Taught', desc: 'Finish 10 puzzles without hints or undos.', coins: 60, test: d => (d.stats.nohelp || 0) >= 10 },
     { id: 'cuts_100', name: 'Busy Blade', desc: 'Make 100 cuts.', coins: 40, test: d => (d.stats.cuts || 0) >= 100 },
     { id: 'cuts_500', name: 'Five Hundred Slices', desc: 'Make 500 cuts.', coins: 100, test: d => (d.stats.cuts || 0) >= 500 },
+    { id: 'stack_2', name: 'Two for One', desc: 'Cut two pieces with one slice.', coins: 20, test: d => (d.stats.stack2 || 0) >= 1 },
+    { id: 'stack_3', name: 'Triple Decker', desc: 'Cut three or more pieces with one slice.', coins: 60, test: d => (d.stats.stack3 || 0) >= 1 },
     { id: 'orders_10', name: 'Happy Customers', desc: 'Complete 10 customer orders.', coins: 80, test: d => (d.stats.orders || 0) >= 10 },
     { id: 'time_5', name: 'Quick Hands', desc: 'Solve 5 puzzles in one Time Attack.', coins: 50, test: d => d.time.best >= 5 },
     { id: 'time_12', name: 'Lightning Knife', desc: 'Solve 12 puzzles in one Time Attack.', coins: 120, test: d => d.time.best >= 12 },
@@ -363,7 +365,7 @@
     { id: 'time', name: 'Time Attack', icon: 'timer', desc: 'Three minutes. How many bentos can you pack?', open: () => chDone('beginner'), lock: 'Finish Chapter 1 to open.' },
     { id: 'endless', name: 'Endless', icon: 'infinity', desc: 'Puzzle after puzzle, each a little trickier. Pick up where you left off.', open: () => chDone('beginner'), lock: 'Finish Chapter 1 to open.' },
     { id: 'daily', name: 'Daily Challenge', icon: 'calendar', desc: 'A fresh special every day, with a twist. Extra coins!', open: () => chDone('beginner'), lock: 'Finish Chapter 1 to open.' },
-    { id: 'perfect', name: 'Perfect Cut', icon: 'target', desc: 'You get exactly the fewest cuts possible. Not one more.', open: () => chDone('apprentice'), lock: 'Finish Chapter 2 to open.' },
+    { id: 'perfect', name: 'Perfect Cut', icon: 'target', desc: 'You get exactly the fewest cuts possible, stacking included. Not one more.', open: () => chDone('apprentice'), lock: 'Finish Chapter 2 to open.' },
     { id: 'challenge', name: 'Challenge', icon: 'trophy', desc: 'Special puzzles, each with its own odd rule.', open: () => chDone('cutter'), lock: 'Finish Chapter 3 to open.' }
   ];
   function modeStatus(m) {
@@ -519,7 +521,7 @@
     $('#set-title').textContent = setKind === 'perfect' ? 'Perfect Cut' : 'Challenge';
     $('#set-pill').textContent = `${set.reduce((a, lv) => a + P.stars(lv.id), 0)} / ${set.length * 3} ★`;
     $('#set-blurb').textContent = setKind === 'perfect'
-      ? 'You get exactly the fewest cuts possible. One wrong slice and you’ll need to undo.'
+      ? 'You get exactly the fewest cuts possible, and that often means stacking pieces. One wrong slice and you’ll need to undo.'
       : 'Each puzzle has its own twist. Read the rule before you cut!';
     $('#setlist').innerHTML = set.map((lv, i) => {
       const ok = unlockAll || i === 0 || P.done(set[i - 1].id), n = P.stars(lv.id);
@@ -666,6 +668,7 @@
       const lv = S.lv;
       $('#p-rules').innerHTML = `<li>${A.icon('star')} <span><b>★★★</b> Pack it with <b>${S.target}</b> cut${S.target === 1 ? '' : 's'} or fewer, no undo or hint.</span></li>` +
         `<li>${A.icon('knife')} <span>You can make up to <b>${S.limit}</b> cut${S.limit === 1 ? '' : 's'}.</span></li>` +
+        (S.target < S.single ? `<li>${A.icon('sparkle')} <span>Stack to save cuts: pieces pushed together along the knife’s line on the board are cut by one slice.</span></li>` : '') +
         (S.undoMax !== Infinity ? `<li>${A.icon('undo')} <span><b>${S.undoLeft}</b> undo${S.undoLeft === 1 ? '' : 's'} left.</span></li>` : '') +
         (!S.turnOK ? `<li>${A.icon('turn')} <span>No turning in this puzzle!</span></li>` : '') +
         (lv.twist ? `<li>${A.icon('sparkle')} <span>${SS.esc(lv.twist)}</span></li>` : '');
