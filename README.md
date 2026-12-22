@@ -8,19 +8,44 @@ A cozy cutting-and-packing puzzle that runs in the browser. Each level puts sush
 - Endless, Time Attack and Daily Challenge modes, with fresh puzzles made by the game
 - 7 ingredients (salmon, tuna, cucumber, avocado, tamago, crab and shrimp), customers with orders, locked pieces, garnishes, dividers and boxes that only take certain ingredients
 - Stars, coins, 30 achievements, a daily gift, and a shop with 42 cosmetic items: sushi styles, bentos, restaurants, cutting boards, knives with their own cut effects, chef mascots and music
-- Every picture is SVG drawn in code, and all music and sound is made live with Web Audio, so there are no image or sound files
+- Every picture is SVG drawn in code, and all music and sound is made live with Web Audio, so there are no image or sound files apart from the app icons
 - Works with a mouse, touch or keyboard, on phones and desktops
+- Installs as an app on phones and computers, with its own icon, and plays without the internet
 
 ## How to run it
 
 There is nothing to install and no build step. The game is plain HTML, CSS and JavaScript, the same as FitXPress.
 
 - **Quickest:** double-click `index.html`. It opens in your browser and runs straight from the folder.
-- **As a website:** upload the whole folder to any static web host, such as GitHub Pages, Netlify or your own server. Keep the folders as they are. Players don't need the `tools` folder, so you can leave it out.
+- **As a website:** upload the whole folder to any static web host, such as Vercel, GitHub Pages, Netlify or your own server. Keep the folders as they are. Players don't need the `tools` folder, so you can leave it out. Only the website version can be installed as an app (see below).
 
-The two fonts (Fredoka and Zen Maru Gothic) come from Google Fonts. Without an internet connection the game still works and uses the computer's own fonts instead.
+The two fonts (Fredoka and Zen Maru Gothic) come from Google Fonts. Once the game has been opened from its website, it keeps a copy of them for playing offline. Opened as a file without an internet connection, it uses the computer's own fonts instead.
 
 Progress is saved in the browser (`localStorage`, keys starting with `sushislice.`), so it stays on that browser and device. **Settings → Reset progress** clears it.
+
+## Install it as an app
+
+Sushi Slice is a PWA (progressive web app): a website that players can install like an app. Once installed, it has its own icon on the home screen or desktop, opens in its own window without the browser's address bar, and plays without the internet. There's no app store and nothing to pay.
+
+How players install it, from the game's website:
+
+| Device | How |
+| --- | --- |
+| Android phone (Chrome, Edge, Samsung Internet) | **Settings → Get the app → Install Sushi Slice**, or **Install app** in the browser's menu |
+| Computer (Chrome or Edge) | The same button, or the install icon at the right of the address bar |
+| iPhone or iPad | Tap the **Share** button, then **Add to Home Screen**. The game's Settings say so too |
+| Mac (Safari) | **File → Add to Dock** |
+
+- **Updates are automatic.** The app always asks the website for the newest files, so after you push a change, players get it the next time they open the app while online. Offline, it opens the last version it saw.
+- **Saves:** on Android and in Chrome or Edge, the app and the browser share one save. On iPhone, iPad and Mac Safari, the installed app keeps its own save, separate from Safari's.
+
+How it works:
+
+- `manifest.webmanifest` gives the app its name, colors and icons.
+- `sw.js` is the offline helper (a "service worker"). The browser runs it in the background and it keeps a copy of the game's files. It only runs on a website (https), never when `index.html` is opened as a file. **When you add a new file to `index.html`, add it to the `FILES` list in `sw.js` too.**
+- `js/install.js` starts `sw.js` and runs the **Get the app** card in Settings.
+- The icons are made from `icons/icon.svg`. To change them, edit that file, then run `node tools/make-icons.js` (it needs Google Chrome or Microsoft Edge to draw the pictures).
+- Opened as a file, the browser's console shows an error about `manifest.webmanifest`. That's harmless: browsers only read the manifest from a website.
 
 ## How to play
 
@@ -103,7 +128,12 @@ js/shop.js            the shop's items and prices
 js/audio.js           music themes and sound effects (Web Audio)
 js/game.js            the puzzle screen: aiming, cutting, dragging, turning, hints, winning
 js/ui.js              menus, progress, rewards, achievements, modes, shop, settings
+js/install.js         installing it as an app: starts sw.js and runs the Get the app card in Settings
+sw.js                 the offline helper (service worker): keeps a copy of the game's files
+manifest.webmanifest  the app's name, colors and icons
+icons/                the app icons: icon.svg and the PNGs made from it
 tools/build-levels.js checks every puzzle and writes js/leveldata.js (needs Node.js)
+tools/make-icons.js   makes the PNG icons from icons/icon.svg (needs Node.js and Chrome or Edge)
 ```
 
 The puzzle code (`core`, `poly`, `solver`, `levels`, `generator`) doesn't touch the page, so Node can load it to check levels.

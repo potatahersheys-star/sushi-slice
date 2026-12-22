@@ -274,6 +274,7 @@
     list: '<path d="M8 6.5h12M8 12h12M8 17.5h12M4 6.5h.5M4 12h.5M4 17.5h.5"/>',
     book: '<path d="M4 5.5C7 4 9.5 4.5 12 6.5c2.5-2 5-2.5 8-1V19c-3-1.5-5.5-1-8 1-2.5-2-5-2.5-8-1z"/><path d="M12 6.5V20"/>',
     skip: '<path d="M6 5.5v13l9-6.5z"/><path d="M18 5.5v13"/>',
+    download: '<path d="M12 4v10.5"/><path d="M7.5 10 12 14.5 16.5 10"/><path d="M5 19.5h14"/>',
     cut: '<path d="M12 2.5v19" stroke-dasharray="2.6 2.4"/><path d="M6 8l-2 4 2 4M18 8l2 4-2 4"/>'
   };
   A.icon = (name, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${I[name] || ''}</svg>`;

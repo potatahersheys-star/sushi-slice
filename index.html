@@ -6,6 +6,10 @@
 <title>Sushi Slice — Cut Smart. Pack Perfect.</title>
 <meta name="description" content="A cozy puzzle game: slice sushi with straight cuts and pack every piece into the bento box. Cut smart, pack perfect.">
 <meta name="theme-color" content="#fbf3e4">
+<!-- installing it as an app: the name and icons (manifest.webmanifest), the iPhone icon, and the offline helper (sw.js, started by js/install.js) -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Sushi Slice">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='22' width='52' height='30' rx='12' fill='%23fffaf0' stroke='%23e2cfae' stroke-width='3'/%3E%3Crect x='9' y='12' width='46' height='28' rx='11' fill='%23f48a5f' stroke='%23d96a3f' stroke-width='3'/%3E%3Cpath d='M16 18l8 18M28 16l8 20M40 15l7 18' stroke='%23ffd9c4' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -170,6 +174,11 @@
         </ul>
       </section>
       <section class="card setcard">
+        <h3>Get the app</h3>
+        <p id="app-text"></p>
+        <button class="btn primary" id="app-install" hidden><i data-ic="download"></i> Install Sushi Slice</button>
+      </section>
+      <section class="card setcard">
         <h3>Progress</h3>
         <p>Your stars, coins and shop items are saved in this browser.</p>
         <button class="btn danger" id="set-reset">Reset progress</button>
@@ -262,5 +271,6 @@
 <script src="js/audio.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/install.js"></script>
 </body>
 </html>

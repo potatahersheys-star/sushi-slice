@@ -166,6 +166,8 @@ h1, h2, h3, h4 { font-weight: 600; margin: 0 }
 
 /* ---------- screens ---------- */
 .screen { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column }
+/* keeps buttons clear of a phone's notch and home bar (mostly for the installed app); the room behind still fills the screen */
+.screen { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px) }
 .screen.enter { animation: screenin .35s ease-out }
 .screen.game.enter { animation: fadein .3s ease-out }
 @keyframes screenin { from { opacity: 0; transform: translateY(12px) } }
@@ -666,6 +668,8 @@ h1, h2, h3, h4 { font-weight: 600; margin: 0 }
 .setcard { padding: 16px 18px }
 .setcard h3 { font-size: 19px; margin-bottom: 6px }
 .setcard p { margin: 0 0 12px; color: var(--ink2); font-size: 14.5px }
+.setcard p:has(+ .btn[hidden]) { margin-bottom: 0 }
+.setcard p b { color: var(--ink); font-weight: 600 }
 .row { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1.5px dashed var(--line); cursor: pointer }
 .row:last-child { border-bottom: 0 }
 .row > span { flex: 1; font-weight: 500; display: flex; flex-direction: column }

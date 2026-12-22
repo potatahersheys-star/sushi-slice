@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Sushi Slice app icon. tools/make-icons.js turns this into the PNG icons.
+       #tile is the background and #art is everything on it: the tool resizes them for each icon. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff6e8"/><stop offset="1" stop-color="#f9e0bb"/>
+    </linearGradient>
+    <pattern id="salmon" patternUnits="userSpaceOnUse" width="62" height="62" patternTransform="rotate(32)">
+      <rect width="62" height="62" fill="#f48a5f"/><rect width="62" height="13" fill="#ffd9c4"/>
+      <rect y="13" width="62" height="4" fill="#ffb28d" opacity=".8"/><rect y="36" width="62" height="2.4" fill="#f9a37e" opacity=".7"/>
+    </pattern>
+    <linearGradient id="gloss" x1="0" y1="0" x2=".6" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".35" stop-color="#fff" stop-opacity=".12"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f7f9"/><stop offset=".45" stop-color="#d5dce2"/><stop offset=".55" stop-color="#b7c1ca"/><stop offset="1" stop-color="#e9eef2"/>
+    </linearGradient>
+  </defs>
+
+  <rect id="tile" width="512" height="512" rx="114" fill="url(#bg)"/>
+
+  <g id="art">
+    <!-- soft shadow on the counter -->
+    <ellipse cx="256" cy="470" rx="197" ry="22" fill="#a7774a" opacity=".2"/>
+    <!-- the sushi: the side of the rice, the rice, then the salmon on top -->
+    <rect x="70" y="252" width="372" height="210" rx="56" fill="#efe1c6"/>
+    <rect x="70" y="238" width="372" height="210" rx="56" fill="#fffaf0" stroke="#eadcc4" stroke-width="4"/>
+    <rect x="80" y="248" width="352" height="190" rx="46" fill="url(#salmon)"/>
+    <rect x="80" y="248" width="352" height="190" rx="46" fill="url(#gloss)"/>
+    <!-- face -->
+    <g transform="translate(96 292) scale(5.2)">
+      <ellipse cx="6.5" cy="16.5" rx="4" ry="2.4" fill="#ff7f7f" opacity=".55"/><ellipse cx="33.5" cy="16.5" rx="4" ry="2.4" fill="#ff7f7f" opacity=".55"/>
+      <ellipse cx="12" cy="10.5" rx="3" ry="3.7" fill="#3d2418"/><ellipse cx="28" cy="10.5" rx="3" ry="3.7" fill="#3d2418"/>
+      <circle cx="13" cy="9.2" r="1.1" fill="#fff"/><circle cx="29" cy="9.2" r="1.1" fill="#fff"/>
+      <path d="M16.5 16 Q20 20 23.5 16" fill="none" stroke="#3d2418" stroke-width="2.1" stroke-linecap="round"/>
+    </g>
+    <!-- the dashed cut line -->
+    <path d="M318 214 V470" stroke="#6b4a32" stroke-opacity=".35" stroke-width="15" stroke-linecap="round" stroke-dasharray="22 18"/>
+    <path d="M318 214 V470" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-dasharray="22 18"/>
+    <!-- the knife, point down, ready to slice along the line -->
+    <g transform="translate(318 228) rotate(90) scale(1.45) translate(-138 -19)">
+      <rect x="3" y="8" width="38" height="14" rx="6" fill="#c99a63" stroke="#3a261b" stroke-opacity=".45" stroke-width="1.5"/>
+      <rect x="38" y="7" width="9" height="16" rx="2.5" fill="#6b4a32" stroke="#3a261b" stroke-opacity=".4" stroke-width="1.2"/>
+      <path d="M47 9 H118 C127 9 134 13 138 19 C134 21 128 22 118 22 H47 Z" fill="url(#steel)" stroke="#7d8790" stroke-width="1.3"/>
+      <path d="M50 11.5 H117 C124 11.5 129 14 132 17" fill="none" stroke="#fff" stroke-width="1.6" opacity=".7"/>
+      <path d="M47 21 H118 C126 21 132 20.5 137 19.5" fill="none" stroke="#8d97a0" stroke-width="1" opacity=".7"/>
+    </g>
+  </g>
+</svg>
