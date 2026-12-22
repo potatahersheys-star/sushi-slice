@@ -9,9 +9,9 @@
    - Drag pieces into the bento. They snap to its squares: a green outline shows where a piece will land and a red
      one that it won't fit (it would overlap, poke out, sit on a garnish, cross a divider or break a section's rule).
    - Turn a piece with the Turn button, a right-click, or R / Space / the mouse wheel while dragging.
-   - Undo takes back the last move, whatever it was: a slice (the pieces it cut come back whole), or a piece put in
-     the bento, moved, taken out or turned (it goes back where it was). Undoing a slice costs a star and uses one of
-     the level's undos; taking back a move is free, as you could just as well move the piece back yourself.
+   - Undo takes back the last move, whatever it was: a slice (the pieces it cut come back whole, and the cut is
+     yours again), or a piece put in the bento, moved, taken out or turned (it goes back where it was). Undo never
+     costs a star: an undone slice simply doesn't count. Where a level limits undos, only slices use them up.
    - Hints come from the solver, starting from however things are right now; when the best next slice cuts several
      pieces, the hint lines them up on the board (one move, so Undo puts them back).
    The level is only won when SS.solver.validate() checks the whole bento from scratch and finds nothing wrong. */
@@ -35,7 +35,8 @@
   const kindName = k => SS.kindInfo[k].name;
   const lower = k => kindName(k).toLowerCase();
 
-  /** ★★★ = no more cuts than the target and no help; one extra cut, a hint or undoing a slice costs a star. */
+  /** ★★★ = no more cuts than the target and no hint; one extra cut or a hint costs a star. help: were hints used?
+      (Undoing is not help: an undone slice comes off the cut count, and that's all.) */
   G.starsFor = function (cuts, target, help) {
     let s = 3;
     if (cuts > target) s -= cuts > target + 1 ? 2 : 1;
@@ -856,8 +857,9 @@
   function coachAfterCut() {
     const rem = S.limit - S.cuts;
     const r = SV.minSlices(S.grid, stateList(), { turn: S.turnOK, goal: S.goal, max: Math.max(0, rem), limit: 40000, fewest: false });
-    if (r === null) coach('Uh-oh, this can’t all fit any more. Tap Undo to put that cut back together.', 6500, 'undo');
-    else if (r && S.cuts + r.cuts > S.target) coach('That can still work, but it will take an extra cut. Undo it to try another way.', 6000, 'undo');
+    const undo = cutUndoable();
+    if (r === null) coach(undo ? 'Uh-oh, this can’t all fit any more. Tap Undo to put that cut back together.' : 'Uh-oh, this can’t all fit any more. Start over with ↻ to try another way.', 6500, undo ? 'undo' : null);
+    else if (r && S.cuts + r.cuts > S.target) coach(undo ? 'That can still work, but it will take an extra cut. Undo it if you want three stars.' : 'That can still work, but it will take an extra cut.', 6000, undo ? 'undo' : null);
   }
   function stateList() {
     return S.pieces.map(p => ({ cells: foot(p).cells, kind: p.ki, lock: p.lock }));
@@ -1298,7 +1300,7 @@
     actbar();
     coach('');
     const secs = Math.round(G.elapsed());
-    const help = S.hints > 0 || S.undos > 0;
+    const help = S.hints > 0;                    // (undos cost nothing: an undone slice is off the count already)
     const stars = G.starsFor(S.cuts, S.target, help);
     const res = { lv: S.lv, mode: S.mode, stars, cuts: S.cuts, target: S.target, limit: S.limit, hints: S.hints, undos: S.undos, secs, help };
     S.pieces.forEach((p, i) => { p.el.style.setProperty('--wd', (i * 70) + 'ms'); p.el.classList.add('cheer'); });
@@ -1626,7 +1628,7 @@
     $('#g-left').textContent = left === 0 ? 'no cuts left' : left + (left === 1 ? ' cut left' : ' cuts left');
     $('#g-cuts').classList.toggle('empty', left === 0);
     $('#g-cuts').setAttribute('aria-label', `${S.cuts} of ${S.limit} cuts used. Three stars: ${S.target} or fewer.`);
-    const n = G.starsFor(S.cuts, S.target, S.hints > 0 || S.undos > 0);
+    const n = G.starsFor(S.cuts, S.target, S.hints > 0);
     document.querySelectorAll('#g-stars i').forEach((el, i) => el.classList.toggle('off', i >= n));
     $('#g-undo').disabled = !canUndo();
     $('#g-undo-n').textContent = S.undoMax === Infinity ? '' : String(Math.max(0, S.undoLeft));

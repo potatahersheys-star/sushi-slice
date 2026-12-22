@@ -55,9 +55,9 @@ Fill every square of the bento with sushi to finish the level.
 
 ### Stars and coins
 
-- **3 stars:** finish with the fewest cuts possible (the gold dots on the knife counter), with no hint and no slice undone. The fewest counts stacking, so on many levels three stars means slicing several pieces at once.
-- One cut over the target, a hint, or undoing a slice costs a star. Two or more cuts over costs two. You always get at least 1 star.
-- **Undo** takes back your last move, whatever it was. Undoing a slice is what costs the star; taking back a move (putting a piece in the bento, moving it, taking it out or turning it, or a hint lining pieces up) is free, because you could just as well move the piece back yourself.
+- **3 stars:** finish with the fewest cuts possible (the gold dots on the knife counter), without a hint. The fewest counts stacking, so on many levels three stars means slicing several pieces at once.
+- One cut over the target, or a hint, costs a star. Two or more cuts over costs two. You always get at least 1 star.
+- **Undo** takes back your last move, whatever it was: a slice, or putting a piece in the bento, moving it, taking it out or turning it (or a hint lining pieces up). Undo never costs a star. An undone slice gives the cut back, so it doesn't count at all, and any star it cost comes back.
 - You can't make more cuts than the counter allows. The counter always has room to finish by cutting one piece at a time, plus the chapter's spare cuts: early chapters give spare cuts, and from Chapter 5 on there are none, and only a few slices can be undone. Perfect Cut is the exception: there you get exactly the target, so stacking is a must.
 - The pause menu lists the level's rules, and says so when stacking can save cuts.
 - Coins come from first clears, new stars, perfect cuts, customer orders, achievements, the daily gift and the modes. Spend them in the **Shop**. Everything there only changes how the game looks or sounds.

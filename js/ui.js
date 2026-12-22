@@ -62,7 +62,7 @@
     { id: 'stars_90', name: 'Shining Chef', desc: 'Collect 90 stars.', coins: 100, test: () => P.totalStars() >= 90 },
     { id: 'stars_all', name: 'Galaxy of Sushi', desc: 'Collect every star in Classic.', coins: 300, test: () => SS.levelList.length && P.totalStars() >= SS.levelList.length * 3 },
     { id: 'flawless', name: 'Flawless Chapter', desc: 'Three stars on every level of a chapter.', coins: 120, test: () => SS.chapters.some(ch => ch.levels.length && ch.levels.every(lv => P.stars(lv.id) >= 3)) },
-    { id: 'self_taught', name: 'Self-Taught', desc: 'Finish 10 puzzles without hints or undos.', coins: 60, test: d => (d.stats.nohelp || 0) >= 10 },
+    { id: 'self_taught', name: 'Self-Taught', desc: 'Finish 10 puzzles without hints.', coins: 60, test: d => (d.stats.nohelp || 0) >= 10 },
     { id: 'cuts_100', name: 'Busy Blade', desc: 'Make 100 cuts.', coins: 40, test: d => (d.stats.cuts || 0) >= 100 },
     { id: 'cuts_500', name: 'Five Hundred Slices', desc: 'Make 500 cuts.', coins: 100, test: d => (d.stats.cuts || 0) >= 500 },
     { id: 'stack_2', name: 'Two for One', desc: 'Cut two pieces with one slice.', coins: 20, test: d => (d.stats.stack2 || 0) >= 1 },
@@ -310,7 +310,7 @@
     }
     showResult({
       title: SS.game.winWords(), stars: res.stars,
-      stats: `${res.cuts} cut${res.cuts === 1 ? '' : 's'} (three stars at ${res.target}) · ${fmtTime(res.secs)}` + (res.help ? ` · ${[res.hints && res.hints + ' hint' + (res.hints > 1 ? 's' : ''), res.undos && res.undos + ' undo' + (res.undos > 1 ? 's' : '')].filter(Boolean).join(', ')}` : ' · no help!'),
+      stats: `${res.cuts} cut${res.cuts === 1 ? '' : 's'} (three stars at ${res.target}) · ${fmtTime(res.secs)}` + (res.hints ? ` · ${res.hints} hint${res.hints > 1 ? 's' : ''}` : ' · no help!'),
       lines: rw.lines, coins: rw.coins, unlocked: rw.unlocked,
       menu: lv.mode === 'classic' ? ['Levels', () => { viewCh = lv.ci; show('levels'); }] : ['List', () => { setKind = lv.mode; show('set'); }],
       again: () => startLevel(lv, { mode: lv.mode }),
@@ -666,7 +666,7 @@
       if (S.done) return;
       SS.game.pause(true);
       const lv = S.lv;
-      $('#p-rules').innerHTML = `<li>${A.icon('star')} <span><b>★★★</b> Pack it with <b>${S.target}</b> cut${S.target === 1 ? '' : 's'} or fewer, with no hint and no slice undone.</span></li>` +
+      $('#p-rules').innerHTML = `<li>${A.icon('star')} <span><b>★★★</b> Pack it with <b>${S.target}</b> cut${S.target === 1 ? '' : 's'} or fewer, without a hint. Undone cuts don’t count.</span></li>` +
         `<li>${A.icon('knife')} <span>You can make up to <b>${S.limit}</b> cut${S.limit === 1 ? '' : 's'}.</span></li>` +
         (S.target < S.single ? `<li>${A.icon('sparkle')} <span>Stack to save cuts: pieces pushed together along the knife’s line on the board are cut by one slice.</span></li>` : '') +
         (S.undoMax !== Infinity ? `<li>${A.icon('undo')} <span>${S.undoMax === 0 ? 'Slices can’t be undone in this puzzle.' : `<b>${S.undoLeft}</b> undo${S.undoLeft === 1 ? '' : 's'} left for slices.`} Taking back a move is always free.</span></li>` : '') +

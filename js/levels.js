@@ -64,7 +64,7 @@
           tip: 'Where you cut matters. Picture the space the salmon leaves behind.'
         }),
         L('Second Thoughts', ['...', '...', '...'], [['salmon', '111111'], ['cucumber', '111']], {
-          tut: [{ until: 'win', point: 'undo', text: 'Made a cut you regret? Undo sticks the pieces back together.' }]
+          tut: [{ until: 'win', point: 'undo', text: 'Made a cut you regret? Undo sticks the pieces back together, and you get the cut back.' }]
         }),
         L('Little Helper', ['...', '...', '...'], [['egg', '11/11/11/11'], ['crab', '1']], {
           tut: [{ until: 'win', point: 'hint', text: 'Stuck? The lightbulb shows a good next step. Hints cost a star, though.' }]
