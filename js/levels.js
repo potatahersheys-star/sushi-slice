@@ -8,7 +8,8 @@
      sushi     [[ingredient, shape, { lock: true }]]   shape rows split by '/', 1 = a square; lock = can't be cut
      limit     most cuts allowed (default: see SS.limitFor below)
      slack     spare cuts (default: the chapter's; 1 outside the chapters)
-     undo      undos allowed (default: the chapter's, else as many as you like)
+     undo      how many slices may be undone (default: the chapter's, else as many as you like); moves can always be
+               taken back
      turn      false = pieces can't be turned
      goal      an order: { count: { tuna: 3 } } exact pieces, { same: ['tuna'] } equal sizes, { max: 2 } / { min: 2 } piece sizes
      customer  who is ordering (js/art.js customers) and say: what they ask for
@@ -194,7 +195,7 @@
       reward: [{ cat: 'knife', id: 'golden' }, { cat: 'chef', id: 'toro' }],
       levels: [
         L('Mirror, Mirror', null, [['shrimp', '111/.1./.1./.1.'], ['crab', '.1../1111/.1..']], Object.assign(two({ map: ['AAA', 'BBB'], rules: { A: 'shrimp', B: 'crab' } }, { map: ['AAA', 'BBB'], rules: { A: 'crab', B: 'shrimp' } }), {
-          tip: 'Each bento wants its shrimp and crab the other way round. One undo only from here on!'
+          tip: 'Each bento wants its shrimp and crab the other way round. Only one slice can be undone from here on!'
         })),
         L('Stepping Stones', ['.#...', '...#.', '#....', '..#..', '....#'], [['cucumber', '111111/11111./11111.'], ['avocado', '11'], ['crab', '11']]),
         L('Hole in One', ['......', '......', '..##..', '......', '......'], [['crab', '111/111/111/111/1..'], ['tuna', '11../.11./..11', lock], ['avocado', '11111/11.../11...']]),
@@ -270,7 +271,7 @@
       twist: 'The big tamago must stay in one piece.'
     }),
     L('No Second Chances', null, [['shrimp', '111/1../1../1../1..'], ['cucumber', '111/111/1../1../1..'], ['avocado', '11111/1..../1..../1....']], Object.assign(two({ map: B(4, 3) }, { map: B(4, 3) }), {
-      undo: 0, twist: 'No undo in this one. Think before you slice!'
+      undo: 0, twist: 'No undoing slices in this one. Think before you cut!'
     })),
     L('Party Platter', B(4, 5), [['salmon', '111/111/1../1..'], ['tuna', '111/1..'], ['cucumber', '11111/..1../..1../..1..']], {
       goal: { count: { salmon: 2, tuna: 3 } }, customer: 'tanuki', say: 'Two salmon and three tuna for the party!', twist: 'Exactly two salmon pieces and three tuna pieces.'

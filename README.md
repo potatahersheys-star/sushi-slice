@@ -40,7 +40,7 @@ Fill every square of the bento with sushi to finish the level.
 | Stack pieces | Drag a piece right up against another. The knife line then shows every piece it will cut | Same |
 | Turn a piece | **Turn** button, `R` (`Shift`+`R` the other way) or right-click. While dragging: `R`, `Space` or the mouse wheel | **Turn** button, or tap with a second finger while dragging |
 | Stop aiming | `Esc` or the ✕ button | The ✕ button |
-| Undo the last slice | **Undo**, `U` or `Ctrl`+`Z` | **Undo** |
+| Undo your last move: a slice, or putting, moving or turning a piece | **Undo**, `U` or `Ctrl`+`Z` | **Undo** |
 | Get a hint (it lines pieces up for you when a stacked slice is best) | **Hint** or `H` | **Hint** |
 | Pause | `Esc` or the pause button | The pause button |
 
@@ -55,9 +55,10 @@ Fill every square of the bento with sushi to finish the level.
 
 ### Stars and coins
 
-- **3 stars:** finish with the fewest cuts possible (the gold dots on the knife counter) and no undo or hint. The fewest counts stacking, so on many levels three stars means slicing several pieces at once.
-- One cut over the target, or using an undo or a hint, costs a star. Two or more cuts over costs two. You always get at least 1 star.
-- You can't make more cuts than the counter allows. The counter always has room to finish by cutting one piece at a time, plus the chapter's spare cuts: early chapters give spare cuts, and from Chapter 5 on there are none, and undos are limited. Perfect Cut is the exception: there you get exactly the target, so stacking is a must.
+- **3 stars:** finish with the fewest cuts possible (the gold dots on the knife counter), with no hint and no slice undone. The fewest counts stacking, so on many levels three stars means slicing several pieces at once.
+- One cut over the target, a hint, or undoing a slice costs a star. Two or more cuts over costs two. You always get at least 1 star.
+- **Undo** takes back your last move, whatever it was. Undoing a slice is what costs the star; taking back a move (putting a piece in the bento, moving it, taking it out or turning it, or a hint lining pieces up) is free, because you could just as well move the piece back yourself.
+- You can't make more cuts than the counter allows. The counter always has room to finish by cutting one piece at a time, plus the chapter's spare cuts: early chapters give spare cuts, and from Chapter 5 on there are none, and only a few slices can be undone. Perfect Cut is the exception: there you get exactly the target, so stacking is a must.
 - The pause menu lists the level's rules, and says so when stacking can save cuts.
 - Coins come from first clears, new stars, perfect cuts, customer orders, achievements, the daily gift and the modes. Spend them in the **Shop**. Everything there only changes how the game looks or sounds.
 
@@ -74,8 +75,8 @@ Fill every square of the bento with sushi to finish the level.
 | 2. The Sushi Apprentice | L, T, U and S shapes, bigger boxes, turning matters | 1 | Sesame sushi style |
 | 3. The Skilled Cutter | Garnish squares and locked pieces | 1 | Lacquer bento |
 | 4. The Bento Specialist | Dividers, section tags and customer orders | 1 | Tatami room |
-| 5. The Sushi Master | Two bentos, big grids, 3 undos | 0 | Golden sushi style |
-| 6. The Grand Sushi Chef | Everything at once, 1 undo | 0 | Golden knife and the Toro chef |
+| 5. The Sushi Master | Two bentos, big grids, 3 slice undos | 0 | Golden sushi style |
+| 6. The Grand Sushi Chef | Everything at once, 1 slice undo | 0 | Golden knife and the Toro chef |
 
 | Mode | How it works |
 | --- | --- |
@@ -84,7 +85,7 @@ Fill every square of the bento with sushi to finish the level.
 | Endless | Puzzle after puzzle, slowly getting harder. It remembers where you got to |
 | Daily Challenge | One new puzzle a day with a twist, and a bonus for keeping a streak |
 | Perfect Cut | You get exactly the fewest cuts possible, stacking included, never a spare one |
-| Challenge | Each puzzle has its own odd rule, such as no turning, no undo, or seven ingredients in seven sections |
+| Challenge | Each puzzle has its own odd rule, such as no turning, no undoing slices, or seven ingredients in seven sections |
 
 ## Files
 

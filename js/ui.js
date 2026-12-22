@@ -666,10 +666,10 @@
       if (S.done) return;
       SS.game.pause(true);
       const lv = S.lv;
-      $('#p-rules').innerHTML = `<li>${A.icon('star')} <span><b>★★★</b> Pack it with <b>${S.target}</b> cut${S.target === 1 ? '' : 's'} or fewer, no undo or hint.</span></li>` +
+      $('#p-rules').innerHTML = `<li>${A.icon('star')} <span><b>★★★</b> Pack it with <b>${S.target}</b> cut${S.target === 1 ? '' : 's'} or fewer, with no hint and no slice undone.</span></li>` +
         `<li>${A.icon('knife')} <span>You can make up to <b>${S.limit}</b> cut${S.limit === 1 ? '' : 's'}.</span></li>` +
         (S.target < S.single ? `<li>${A.icon('sparkle')} <span>Stack to save cuts: pieces pushed together along the knife’s line on the board are cut by one slice.</span></li>` : '') +
-        (S.undoMax !== Infinity ? `<li>${A.icon('undo')} <span><b>${S.undoLeft}</b> undo${S.undoLeft === 1 ? '' : 's'} left.</span></li>` : '') +
+        (S.undoMax !== Infinity ? `<li>${A.icon('undo')} <span>${S.undoMax === 0 ? 'Slices can’t be undone in this puzzle.' : `<b>${S.undoLeft}</b> undo${S.undoLeft === 1 ? '' : 's'} left for slices.`} Taking back a move is always free.</span></li>` : '') +
         (!S.turnOK ? `<li>${A.icon('turn')} <span>No turning in this puzzle!</span></li>` : '') +
         (lv.twist ? `<li>${A.icon('sparkle')} <span>${SS.esc(lv.twist)}</span></li>` : '');
       syncToggles();
